@@ -19,6 +19,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     { href: "/admin/attendance", label: t("Attendance"), icon: "✓" },
     { href: "/admin/gamification", label: t("XP & badges"), icon: "★" },
     { href: "/admin/puzzles", label: t("Puzzles"), icon: "🧩" },
+    { href: "/admin/games", label: t("Games"), icon: "♞" },
     { href: "/admin/tournaments", label: t("Tournaments"), icon: "♜" },
     ...(isAdmin
       ? [

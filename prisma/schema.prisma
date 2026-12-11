@@ -48,6 +48,7 @@ model Club {
   assistantChats   AssistantChat[]
   assistantUsage   AssistantUsage[]
   schoolLeads      SchoolLead[]
+  games            Game[]
   shopItems        ShopItem[]
   orders           Order[]
   feeInvoices      FeeInvoice[]
@@ -157,6 +158,8 @@ model Student {
   entries      TournamentEntry[]
   gamesWhite   TournamentGame[]  @relation("White")
   gamesBlack   TournamentGame[]  @relation("Black")
+  playWhite    Game[]            @relation("GameWhite")
+  playBlack    Game[]            @relation("GameBlack")
   feeInvoices  FeeInvoice[]
   learn        LearnProgress[]
   extraGroups  StudentGroup[]
@@ -592,4 +595,32 @@ model StudentGroup {
 
   @@id([studentId, groupId])
   @@index([groupId])
+}
+
+// ───────────────────────── Games: students vs students / vs computer ─────────────────────────
+
+model Game {
+  id          String    @id @default(cuid())
+  clubId      String
+  club        Club      @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  mode        String // ai | pvp
+  whiteId     String? // null = computer
+  white       Student?  @relation("GameWhite", fields: [whiteId], references: [id], onDelete: Cascade)
+  blackId     String?
+  black       Student?  @relation("GameBlack", fields: [blackId], references: [id], onDelete: Cascade)
+  aiLevel     Int? // 1-5 for mode "ai"
+  createdById String // student who started / sent the challenge
+  status      String    @default("active") // pending | active | finished | declined | cancelled
+  moves       String    @default("") // UCI moves, space separated
+  fen         String    @default("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1")
+  result      String? // 1-0 | 0-1 | 1/2-1/2
+  reason      String? // checkmate | resign | stalemate | repetition | fifty | material | agreement
+  drawOfferBy String? // student id
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  finishedAt  DateTime?
+
+  @@index([clubId, status])
+  @@index([whiteId, status])
+  @@index([blackId, status])
 }
