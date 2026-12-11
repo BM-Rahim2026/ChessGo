@@ -1,6 +1,6 @@
 import "server-only";
 import { Chess } from "chess.js";
-import type { Game, Student } from "@prisma/client";
+import type { Game, Student, User } from "@prisma/client";
 import { db } from "../db";
 import { dayKey } from "../format";
 import { setXp } from "../gamification";
@@ -10,7 +10,23 @@ import { aiMove, type AiLevel } from "./engine";
 export const GAME_XP = { pvpPlayed: 3, pvpWin: 5, pvpDraw: 1, aiPerLevelWin: 1, aiPerDay: 5 } as const;
 export const MAX_OPEN_GAMES = 20;
 
-type G = Game & { white?: Pick<Student, "firstName" | "lastName"> | null; black?: Pick<Student, "firstName" | "lastName"> | null };
+type Name = Pick<Student, "firstName" | "lastName">;
+type G = Game & { white?: Name | null; black?: Name | null; whiteUser?: Pick<User, "name"> | null; blackUser?: Pick<User, "name"> | null };
+
+/** Who is acting: a student, or a staff member (club admin / coach). */
+export type Me = { studentId?: string | null; userId?: string | null };
+export const meId = (me: Me) => me.studentId ?? me.userId ?? "";
+type Sides = Pick<Game, "whiteId" | "blackId" | "whiteUserId" | "blackUserId">;
+export function colorOf(g: Sides, me: Me): "w" | "b" | null {
+  if (me.studentId) return g.whiteId === me.studentId ? "w" : g.blackId === me.studentId ? "b" : null;
+  if (me.userId) return g.whiteUserId === me.userId ? "w" : g.blackUserId === me.userId ? "b" : null;
+  return null;
+}
+/** Prisma filter: games where `me` plays. */
+export const mineWhere = (me: Me) =>
+  me.studentId ? { OR: [{ whiteId: me.studentId }, { blackId: me.studentId }] } : { OR: [{ whiteUserId: me.userId ?? "-" }, { blackUserId: me.userId ?? "-" }] };
+const sideId = (g: Sides, c: "w" | "b") => (c === "w" ? g.whiteId ?? g.whiteUserId : g.blackId ?? g.blackUserId);
+const human = (g: Sides, c: "w" | "b") => Boolean(sideId(g, c));
 
 export type GameView = {
   id: string; mode: string; status: string; fen: string; moves: string[]; turn: "w" | "b";
@@ -20,18 +36,22 @@ export type GameView = {
 
 export const shortName = (s: Pick<Student, "firstName" | "lastName"> | null | undefined) => (s ? `${s.firstName} ${s.lastName.charAt(0)}.` : "");
 
-export function view(g: G, studentId: string | null, aiName: string): GameView {
+export function view(g: G, me: Me | null, aiName: string): GameView {
   const chess = new Chess(g.fen);
-  const you = studentId && g.whiteId === studentId ? "w" : studentId && g.blackId === studentId ? "b" : null;
+  const you = me ? colorOf(g, me) : null;
   return {
     id: g.id, mode: g.mode, status: g.status, fen: g.fen, moves: g.moves ? g.moves.split(" ") : [], turn: chess.turn(),
-    white: g.whiteId ? shortName(g.white) : aiName, black: g.blackId ? shortName(g.black) : aiName,
+    white: g.whiteId ? shortName(g.white) : g.whiteUserId ? g.whiteUser?.name ?? "" : aiName,
+    black: g.blackId ? shortName(g.black) : g.blackUserId ? g.blackUser?.name ?? "" : aiName,
     you, aiLevel: g.aiLevel, result: g.result, reason: g.reason, check: chess.inCheck(),
-    drawOfferBy: g.drawOfferBy ? (g.drawOfferBy === g.whiteId ? "w" : "b") : null, updatedAt: g.updatedAt.toISOString(),
+    drawOfferBy: g.drawOfferBy ? (g.drawOfferBy === sideId(g, "w") ? "w" : "b") : null, updatedAt: g.updatedAt.toISOString(),
   };
 }
 
-export const withPlayers = { white: { select: { firstName: true, lastName: true } }, black: { select: { firstName: true, lastName: true } } } as const;
+export const withPlayers = {
+  white: { select: { firstName: true, lastName: true } }, black: { select: { firstName: true, lastName: true } },
+  whiteUser: { select: { name: true } }, blackUser: { select: { name: true } },
+} as const;
 
 /** Game over? Returns result and reason, or null. */
 function ending(chess: Chess): { result: string; reason: string } | null {
@@ -79,7 +99,7 @@ export async function finish(g: Game, result: string, reason: string) {
 async function aiReply(g: Game) {
   if (g.mode !== "ai" || g.status !== "active") return g;
   const chess = replay(g.moves);
-  const aiColor = g.whiteId ? "b" : "w";
+  const aiColor = human(g, "w") ? "b" : "w";
   if (chess.turn() !== aiColor) return g;
   const uci = aiMove(chess.fen(), (g.aiLevel ?? 1) as AiLevel);
   if (!uci) return g;
@@ -92,20 +112,19 @@ async function aiReply(g: Game) {
 }
 
 /** Start a game against the computer. */
-export async function startAiGame(clubId: string, studentId: string, level: AiLevel, color: "w" | "b") {
-  const g = await db.game.create({
-    data: { clubId, mode: "ai", aiLevel: level, createdById: studentId, status: "active", ...(color === "w" ? { whiteId: studentId } : { blackId: studentId }) },
-  });
+export async function startAiGame(clubId: string, me: Me, level: AiLevel, color: "w" | "b") {
+  const side = me.studentId ? (color === "w" ? { whiteId: me.studentId } : { blackId: me.studentId }) : color === "w" ? { whiteUserId: me.userId } : { blackUserId: me.userId };
+  const g = await db.game.create({ data: { clubId, mode: "ai", aiLevel: level, createdById: meId(me), status: "active", ...side } });
   return aiReply(g); // computer moves first when it has White
 }
 
 export type MoveError = "not_your_turn" | "illegal" | "not_active" | "out_of_sync";
 
-/** A student's move. `ply` = number of moves the client had (rejects double clicks / stale boards). */
-export async function playMove(gameId: string, studentId: string, uci: string, ply: number): Promise<{ ok: true; game: Game } | { ok: false; error: MoveError }> {
+/** A player's move. `ply` = number of moves the client had (rejects double clicks / stale boards). */
+export async function playMove(gameId: string, me: Me, uci: string, ply: number): Promise<{ ok: true; game: Game } | { ok: false; error: MoveError }> {
   const g = await db.game.findUnique({ where: { id: gameId } });
   if (!g || g.status !== "active") return { ok: false, error: "not_active" };
-  const color = g.whiteId === studentId ? "w" : g.blackId === studentId ? "b" : null;
+  const color = colorOf(g, me);
   if (!color) return { ok: false, error: "not_your_turn" };
   const chess = replay(g.moves);
   const count = g.moves ? g.moves.split(" ").length : 0;

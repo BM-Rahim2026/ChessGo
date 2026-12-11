@@ -16,5 +16,5 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const isPlayer = student && (g.whiteId === student.id || g.blackId === student.id);
   if (!isPlayer && !["club_admin", "coach"].includes(u.role)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   const ai = new URL(req.url).searchParams.get("ai") ?? "Komputer";
-  return NextResponse.json(view(g, student?.id ?? null, ai.slice(0, 40)), { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json(view(g, student ? { studentId: student.id } : { userId: u.id }, ai.slice(0, 40)), { headers: { "Cache-Control": "no-store" } });
 }

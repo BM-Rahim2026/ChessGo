@@ -77,6 +77,8 @@ model User {
   student       Student?
   coachedGroups Group[]              @relation("GroupCoach")
   awardedXp     XpEvent[]            @relation("XpAwardedBy")
+  playWhite     Game[]               @relation("GameWhiteUser")
+  playBlack     Game[]               @relation("GameBlackUser")
 }
 
 model PasswordResetToken {
@@ -604,18 +606,22 @@ model Game {
   clubId      String
   club        Club      @relation(fields: [clubId], references: [id], onDelete: Cascade)
   mode        String // ai | pvp
-  whiteId     String? // null = computer
+  whiteId     String? // student; both whiteId and whiteUserId null = computer
   white       Student?  @relation("GameWhite", fields: [whiteId], references: [id], onDelete: Cascade)
   blackId     String?
   black       Student?  @relation("GameBlack", fields: [blackId], references: [id], onDelete: Cascade)
+  whiteUserId String? // staff member (admin / coach) playing White
+  whiteUser   User?     @relation("GameWhiteUser", fields: [whiteUserId], references: [id], onDelete: Cascade)
+  blackUserId String?
+  blackUser   User?     @relation("GameBlackUser", fields: [blackUserId], references: [id], onDelete: Cascade)
   aiLevel     Int? // 1-5 for mode "ai"
-  createdById String // student who started / sent the challenge
+  createdById String // student id or staff user id that started / sent the challenge
   status      String    @default("active") // pending | active | finished | declined | cancelled
   moves       String    @default("") // UCI moves, space separated
   fen         String    @default("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1")
   result      String? // 1-0 | 0-1 | 1/2-1/2
   reason      String? // checkmate | resign | stalemate | repetition | fifty | material | agreement
-  drawOfferBy String? // student id
+  drawOfferBy String? // player id (student or staff user)
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
   finishedAt  DateTime?
@@ -623,4 +629,6 @@ model Game {
   @@index([clubId, status])
   @@index([whiteId, status])
   @@index([blackId, status])
+  @@index([whiteUserId, status])
+  @@index([blackUserId, status])
 }

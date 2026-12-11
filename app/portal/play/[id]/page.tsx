@@ -20,7 +20,7 @@ export default async function GamePage({ params }: { params: Promise<{ id: strin
   const locale = await getLocale();
   const t = makeT(locale);
   const ai = aiName(t, g.aiLevel);
-  const v = view(g, student.id, ai);
+  const v = view(g, { studentId: student.id }, ai);
   return (
     <div>
       <PageHeader title={`${v.white} – ${v.black}`} sub={g.mode === "ai" ? t("Game against the computer") : t("Game with a classmate")}>

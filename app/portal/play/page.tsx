@@ -7,18 +7,11 @@ import { getLocale } from "@/lib/i18n/server";
 import { makeT } from "@/lib/i18n/core";
 import { newAiGame, challenge, answer } from "@/app/actions/games";
 import { shortName, withPlayers, GAME_XP } from "@/lib/games/service";
-import { AI_NAMES, AI_ICONS, aiName } from "@/lib/gameLabels";
+import { aiName } from "@/lib/gameLabels";
+import { LevelPicker, ColorPicker } from "@/components/GamePickers";
 import { AutoRefresh } from "@/components/AutoRefresh";
 
 export const dynamic = "force-dynamic";
-
-const LEVEL_HINT: Record<number, string> = {
-  1: "Just learning the moves",
-  2: "Takes free pieces",
-  3: "Thinks a few moves ahead",
-  4: "A strong club player",
-  5: "The toughest — good luck!",
-};
 
 export default async function PlayPage({ searchParams }: { searchParams: Promise<{ err?: string; sent?: string }> }) {
   const { student } = await portalContext();
@@ -41,7 +34,9 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
 
   const youAre = (g: { whiteId: string | null }) => (g.whiteId === student.id ? "w" : "b");
   const opponent = (g: (typeof open)[number]) =>
-    g.mode === "ai" ? aiName(t, g.aiLevel) : shortName(youAre(g) === "w" ? g.black : g.white);
+    g.mode === "ai" ? aiName(t, g.aiLevel)
+      : youAre(g) === "w" ? (g.blackUser ? `${g.blackUser.name} (${t("Coach")})` : shortName(g.black))
+      : g.whiteUser ? `${g.whiteUser.name} (${t("Coach")})` : shortName(g.white);
   const incoming = open.filter((g) => g.status === "pending" && g.createdById !== student.id);
   const outgoing = open.filter((g) => g.status === "pending" && g.createdById === student.id);
   const active = open.filter((g) => g.status === "active");
@@ -102,17 +97,7 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
         <h2 className="h2">🤖 {t("Play against the computer")}</h2>
         <p className="muted">{t("Pick an opponent. Win to earn XP — the stronger the opponent, the more XP!")}</p>
         <form action={newAiGame} className="mt-4 space-y-4">
-          <fieldset className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            <legend className="sr-only">{t("Level")}</legend>
-            {[1, 2, 3, 4, 5].map((lv) => (
-              <label key={lv} className="cursor-pointer rounded-card border-2 border-ink/10 bg-white p-3 text-center has-[:checked]:border-chess has-[:checked]:bg-chess/10">
-                <input type="radio" name="level" value={lv} defaultChecked={lv === 1} className="sr-only" />
-                <span className="block text-4xl leading-none text-forest">{AI_ICONS[lv]}</span>
-                <span className="mt-1 block font-semibold text-forest">{t(AI_NAMES[lv])}</span>
-                <span className="block text-xs text-ink-soft">{t("Level {n}", { n: lv })} · {t(LEVEL_HINT[lv])}</span>
-              </label>
-            ))}
-          </fieldset>
+          <LevelPicker t={t} />
           <div className="flex flex-wrap items-center gap-3">
             <ColorPicker t={t} name="color" />
             <button className="btn">▶ {t("Start game")}</button>
@@ -171,21 +156,6 @@ export default async function PlayPage({ searchParams }: { searchParams: Promise
         </section>
       )}
     </div>
-  );
-}
-
-function ColorPicker({ t, name }: { t: (s: string) => string; name: string }) {
-  const opts = [["w", "♔", t("White")], ["random", "🎲", t("Random")], ["b", "♚", t("Black")]] as const;
-  return (
-    <fieldset className="flex overflow-hidden rounded-control border border-ink/15">
-      <legend className="sr-only">{t("Your colour")}</legend>
-      {opts.map(([v, icon, label]) => (
-        <label key={v} className="flex cursor-pointer items-center gap-1 px-3 py-2 text-sm has-[:checked]:bg-forest has-[:checked]:text-white">
-          <input type="radio" name={name} value={v} defaultChecked={v === "random"} className="sr-only" />
-          <span aria-hidden>{icon}</span>{label}
-        </label>
-      ))}
-    </fieldset>
   );
 }
 
