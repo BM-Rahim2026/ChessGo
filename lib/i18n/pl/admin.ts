@@ -660,4 +660,14 @@ export const ADMIN: Record<string, string> = {
   "The login details were emailed to {email}.": "Dane logowania wysłano e-mailem na {email}.",
   "The email to {email} could not be sent ({error}) — share the password with the family.": "Nie udało się wysłać e-maila na {email} ({error}) — przekaż hasło rodzinie.",
   "We send the link to the email address on your account. No email in the system? Ask the club to reset your password.": "Link wyślemy na adres e-mail przypisany do konta. Nie masz e-maila w systemie? Poproś klub o zresetowanie hasła.",
+  // Role change
+  "That email already has a login. Use “Change an existing account's role” below.": "Ten e-mail ma już konto. Użyj formularza „Zmień rolę istniejącego konta” poniżej.",
+  "No account with that email or phone number in this club.": "W tym klubie nie ma konta z tym e-mailem lub numerem telefonu.",
+  "You can't change your own role.": "Nie możesz zmienić własnej roli.",
+  "{email} already has this role.": "{email} ma już tę rolę.",
+  "{email} is now {role}. They keep their password; at the next page they open they get the staff panel.": "{email} ma teraz rolę: {role}. Hasło się nie zmienia; po odświeżeniu strony ta osoba zobaczy panel klubu.",
+  "Change an existing account's role": "Zmień rolę istniejącego konta",
+  "For someone who already has a login (e.g. a parent account). One login has one role: as admin or coach they no longer see the parent portal.": "Dla osoby, która ma już konto (np. konto rodzica). Jedno konto ma jedną rolę: jako administrator lub trener nie widzi już portalu rodzica.",
+  "New role": "Nowa rola",
+  "Change role": "Zmień rolę",
 };
