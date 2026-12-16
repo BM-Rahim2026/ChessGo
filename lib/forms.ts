@@ -60,8 +60,8 @@ export async function submitPublicForm(fd: FormData) {
       clubId: club.id, clubName: club.name, to: email,
       subject: en ? `${club.name}: we received your ${what}` : `${club.name}: otrzymaliśmy Twoje ${what}`,
       text: en
-        ? `Hello ${s(fd, "parentFirst")},\n\nThank you! We received your ${what} for ${child}${group ? ` (group: ${group.name})` : ""}.\nWe will contact you soon. You can reply to this email with any questions.\n\n${club.name}\n`
-        : `Dzień dobry ${s(fd, "parentFirst")},\n\ndziękujemy! Otrzymaliśmy ${what} dla: ${child}${group ? ` (grupa: ${group.name})` : ""}.\nWkrótce się z Państwem skontaktujemy. W razie pytań wystarczy odpowiedzieć na tę wiadomość.\n\nPozdrawiamy,\n${club.name}\n`,
+        ? `Hello ${s(fd, "parentFirst")},\n\nThank you! We received your ${what} for ${child}${group ? ` (group: ${group.name})` : ""}.\nWe will contact you soon. Once the club confirms the registration, you'll get an email with a link to create your parent portal account.\nYou can reply to this email with any questions.\n\n${club.name}\n`
+        : `Dzień dobry ${s(fd, "parentFirst")},\n\ndziękujemy! Otrzymaliśmy ${what} dla: ${child}${group ? ` (grupa: ${group.name})` : ""}.\nWkrótce się z Państwem skontaktujemy. Po potwierdzeniu zapisu przez klub wyślemy e-mail z linkiem do założenia konta w portalu rodzica.\nW razie pytań wystarczy odpowiedzieć na tę wiadomość.\n\nPozdrawiamy,\n${club.name}\n`,
     }).catch(() => {}); // never block the sign-up on email
   }
   redirect(q("sent"));

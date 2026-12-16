@@ -66,9 +66,9 @@ export async function currentSessionId() {
 const sha = (t: string) => createHash("sha256").update(t).digest("hex");
 
 /** Create a one-hour reset token. Only its hash is stored. */
-export async function createResetToken(userId: string) {
+export async function createResetToken(userId: string, ttlMs = 3600_000) {
   const token = randomBytes(32).toString("base64url");
-  await db.passwordResetToken.create({ data: { id: sha(token), userId, expiresAt: new Date(Date.now() + 3600_000) } });
+  await db.passwordResetToken.create({ data: { id: sha(token), userId, expiresAt: new Date(Date.now() + ttlMs) } });
   return token;
 }
 

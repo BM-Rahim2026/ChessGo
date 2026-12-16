@@ -209,6 +209,9 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
       {sp.err === "parent" && <div className="card mb-4 text-sm text-red-800">{t("Parent first name, last name and phone number are required (email is optional, but must be valid if given).")}</div>}
       {sp.err === "email" && <div className="card mb-4 text-sm text-red-800">{t("Another parent in the club already uses this email.")}</div>}
       {sp.saved === "parent" && <div className="card mb-4 text-sm text-forest">{t("Parent details saved.")}</div>}
+      {sp.saved === "invited" && <div className="card mb-4 text-sm text-forest">✉ {t("Registration accepted. The parent got an email with a link to set their password for the portal.")}</div>}
+      {sp.saved === "noemail" && <div className="card mb-4 text-sm text-forest">{t("Registration accepted. The parent gave no email — create their login below and share the password by phone.")}</div>}
+      {sp.saved === "invitefail" && <div className="card mb-4 text-sm text-red-800">{t("Registration accepted, but the invitation email could not be sent. Check Poczta → Send test email, or create the login below.")}</div>}
       {s.parents.length === 0 && <div className="card mb-4 border-l-4 border-go text-sm">{t("This student has no parent yet — add a parent with name and phone below.")}</div>}
 
       <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-6">

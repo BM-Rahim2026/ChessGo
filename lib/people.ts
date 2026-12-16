@@ -1,7 +1,7 @@
 import "server-only";
 import { randomBytes } from "crypto";
 import { db } from "./db";
-import { hashPassword } from "./auth";
+import { hashPassword, createResetToken } from "./auth";
 import { phoneDigits } from "./format";
 import { mailMember } from "./mail";
 import { appUrl } from "./appUrl";
@@ -91,4 +91,41 @@ export async function emailLoginDetails(o: {
 export function mailNote(t: (s: string, v?: Record<string, string | number>) => string, r: { ok: boolean; error?: string } | null, email: string | null) {
   if (!r) return t("No email address, so nothing was emailed — share the password with the family.");
   return r.ok ? t("The login details were emailed to {email}.", { email: email ?? "" }) : t("The email to {email} could not be sent ({error}) — share the password with the family.", { email: email ?? "", error: r.error ?? "?" });
+}
+
+export const INVITE_TTL_MS = 48 * 3600_000;
+
+/**
+ * Give a parent access to the portal: create their login if needed (email from the club's records)
+ * and email a link to choose their own password. Returns null when the parent has no email.
+ */
+export async function inviteParent(parentId: string): Promise<{ ok: boolean; error?: string } | null> {
+  const parent = await db.parent.findUnique({ where: { id: parentId }, include: { club: true, user: true } });
+  if (!parent?.email) return null;
+  let user = parent.user;
+  if (!user) {
+    const r = await createLogin({ clubId: parent.clubId, email: parent.email, phone: parent.phone, name: `${parent.firstName} ${parent.lastName}`, role: "parent" });
+    if (r) user = r.user;
+    else {
+      // The email already has a login: reuse it only if it is a parent account of the same club.
+      const existing = await db.user.findUnique({ where: { email: parent.email.toLowerCase() } });
+      if (!existing || existing.role !== "parent" || existing.clubId !== parent.clubId) return { ok: false, error: "email used by another account" };
+      user = existing;
+    }
+    await db.parent.update({ where: { id: parent.id }, data: { userId: user.id } }).catch(() => {});
+  }
+  const token = await createResetToken(user.id, INVITE_TTL_MS);
+  const link = `${appUrl()}/reset-password/${token}`;
+  const login = [user.email, user.phone && `numer telefonu ${user.phone}`].filter(Boolean).join(" lub ");
+  return mailMember({
+    clubId: parent.clubId, clubName: parent.club.name, to: parent.email,
+    subject: `Ustaw hasło do konta w ${parent.club.name}`,
+    text:
+      `Dzień dobry ${parent.firstName},\n\n` +
+      `zapraszamy do portalu ${parent.club.name}: zobaczysz tam postępy dziecka, frekwencję i płatności.\n\n` +
+      `1. Kliknij link i ustaw swoje hasło (link jest ważny 48 godzin):\n${link}\n\n` +
+      `2. Potem loguj się na ${appUrl()}/login\n   Login: ${login}\n\n` +
+      `Link wygasł? Wejdź na ${appUrl()}/activate i wpisz swój e-mail, a wyślemy nowy.\n\nPozdrawiamy,\n${parent.club.name}\n\n` +
+      `---\nSet your password for the ${parent.club.name} portal (link valid 48 h): ${link}\nThen sign in at ${appUrl()}/login with ${user.email}.\n`,
+  });
 }

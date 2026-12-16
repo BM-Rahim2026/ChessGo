@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { PageHeader, Pill, Empty, Tabs } from "@/components/ui";
 import { fmtDate, str, optStr } from "@/lib/format";
 import { convertSubmission } from "@/lib/conversion";
+import { inviteParent } from "@/lib/people";
 import { appUrl } from "@/lib/appUrl";
 import { getT } from "@/lib/i18n/server";
 
@@ -14,7 +15,14 @@ async function convert(fd: FormData) {
   const t = await getT();
   const { clubId } = await requireStaff(true);
   const studentId = await convertSubmission(clubId, str(fd.get("id")), optStr(fd.get("groupId")));
-  redirect(`/admin/students/${studentId}`);
+  // Invite the parent to the portal right away (login + email with a link to set the password).
+  const link = await db.studentParent.findFirst({ where: { studentId }, include: { parent: true }, orderBy: { parentId: "asc" } });
+  let note = "";
+  if (link && !link.parent.userId) {
+    const r = await inviteParent(link.parent.id);
+    note = r === null ? "noemail" : r.ok ? "invited" : "invitefail";
+  }
+  redirect(`/admin/students/${studentId}${note ? `?saved=${note}` : ""}`);
 }
 async function setStatus(fd: FormData) {
   "use server";

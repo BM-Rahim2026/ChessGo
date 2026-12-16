@@ -17,6 +17,7 @@ export function PublicForm({ slug, kind, groups, back, sent, error, clubName, lo
         <CrownC size={48} />
         <h2 className="h2 mt-2">{t("Thank you!")}</h2>
         <p className="mt-1 text-ink">{kind === "trial" ? t("{club} received your trial lesson request and will contact you soon.", { club: clubName }) : t("{club} received your registration and will contact you soon.", { club: clubName })}</p>
+        {kind === "registration" && <p className="mt-2 text-sm text-ink-soft">{t("Once the club confirms the registration, you'll get an email with a link to create your parent account.")}</p>}
       </div>
     );
   }
@@ -37,7 +38,7 @@ export function PublicForm({ slug, kind, groups, back, sent, error, clubName, lo
         <L label={t("Date of birth") + (kind === "registration" ? " *" : "")}><input className="input" name="childBirth" type="date" required={kind === "registration"} /></L>
         <L label={t("Group")}>
           <select className="input" name="groupId" defaultValue={groups.some((g) => g.id === defaultGroup) ? defaultGroup : ""}>
-            <option value="">{t("Not sure, please advise")}</option>
+            <option value="">{t("My group isn't listed / not sure — please advise")}</option>
             {groups.map((g) => (
               <option key={g.id} value={g.id}>
                 {g.name}{g.ageRange ? ` (${g.ageRange})` : ""} · {g.slots.map((s) => `${WD[locale][s.weekday]} ${s.startTime}`).join(", ")}{g.full ? ` · ${t("waitlist")}` : ""}
@@ -54,7 +55,7 @@ export function PublicForm({ slug, kind, groups, back, sent, error, clubName, lo
         <L label={t("Phone") + " *"}><input className="input" name="parentPhone" type="tel" required pattern={PHONE_PATTERN} title={t("Phone number, at least 9 digits")} autoComplete="tel" maxLength={40} /></L>
       </fieldset>
       {kind === "trial" && <L label={t("Preferred trial date")}><input className="input" name="preferredDate" type="date" /></L>}
-      <L label={kind === "trial" ? t("Chess experience / questions") : t("Anything we should know?")}><textarea className="input" name="message" rows={3} maxLength={2000} /></L>
+      <L label={kind === "trial" ? t("Chess experience / questions") : t("Anything we should know? (e.g. the day and time your child attends)")}><textarea className="input" name="message" rows={3} maxLength={2000} /></L>
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" name="consent" required className="mt-1" />
         <span>{t("I agree that {club} stores these details to handle my request and contact me about it.", { club: clubName })}{" "}
