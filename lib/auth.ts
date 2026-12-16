@@ -36,8 +36,9 @@ export async function findLoginUser(identifier: string) {
 }
 
 export async function login(identifier: string, password: string) {
-  const user = await findLoginUser(identifier);
+  let user = await findLoginUser(identifier);
   if (!user || !(await bcrypt.compare(password, user.passwordHash))) return null;
+  user = await promoteListedAdmin(user);
   const id = randomBytes(32).toString("hex");
   await db.authSession.create({ data: { id, userId: user.id, expiresAt: new Date(Date.now() + TTL_MS) } });
   (await cookies()).set(COOKIE, id, {
@@ -97,7 +98,20 @@ export async function currentUser() {
   if (!id) return null;
   const s = await db.authSession.findUnique({ where: { id }, include: { user: { include: { club: true } } } });
   if (!s || s.expiresAt < new Date()) return null;
-  return s.user;
+  return promoteListedAdmin(s.user);
+}
+
+/**
+ * ADMIN_EMAILS (Vercel setting, comma separated): these club accounts are made club admins
+ * the next time they open a page. Only someone with access to the hosting can set it,
+ * so it is the safe way to recover admin access (e.g. an owner who only has a parent login).
+ */
+async function promoteListedAdmin<U extends { id: string; email: string | null; role: string; clubId: string | null }>(u: U): Promise<U> {
+  const list = (process.env.ADMIN_EMAILS ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
+  if (!list.length || !u.email || !u.clubId || u.role === "club_admin" || u.role === "platform_admin") return u;
+  if (!list.includes(u.email.toLowerCase())) return u;
+  await db.user.update({ where: { id: u.id }, data: { role: "club_admin" } });
+  return { ...u, role: "club_admin" };
 }
 
 export type SessionUser = NonNullable<Awaited<ReturnType<typeof currentUser>>>;
