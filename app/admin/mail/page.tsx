@@ -6,6 +6,7 @@ import { PageHeader, Empty, Tabs } from "@/components/ui";
 import { fmtDate, str, optStr } from "@/lib/format";
 import { inboundEnabled, parseAddress, sendFromPanel, type StoredAttachment } from "@/lib/mail";
 import { emailEnabled } from "@/lib/email";
+import { mailMember } from "@/lib/mail";
 import { getT } from "@/lib/i18n/server";
 
 export const dynamic = "force-dynamic";
@@ -25,6 +26,20 @@ async function send(fd: FormData) {
   });
   if (!ok) redirect(`/admin/mail?${orig ? `id=${orig.id}&` : "new=1&"}err=send`);
   redirect(orig ? `/admin/mail?id=${orig.id}&sent=1` : "/admin/mail?tab=sent&sent=1");
+}
+
+/** Send a test email to the signed-in admin, to check that delivery works (shows Resend's error if not). */
+async function testEmail() {
+  "use server";
+  const { clubId, club, user } = await requireStaff(true);
+  const to = user.email ?? process.env.MAIL_INBOX ?? "";
+  if (!to) redirect("/admin/mail?test=err&msg=" + encodeURIComponent("No email address on your account."));
+  const r = await mailMember({
+    clubId, clubName: club.name, to,
+    subject: `Test e-mail — ${club.name}`,
+    text: `To jest testowa wiadomość z panelu ${club.name}. Jeśli ją widzisz, wysyłanie e-maili działa.\n\nThis is a test email from the ${club.name} panel.`,
+  });
+  redirect(r.ok ? `/admin/mail?test=ok&to=${encodeURIComponent(to)}` : `/admin/mail?test=err&msg=${encodeURIComponent(r.error ?? "unknown error")}`);
 }
 
 async function setFlag(fd: FormData) {
@@ -53,7 +68,7 @@ function Compose({ t, replyTo, to, subject }: { t: (s: string) => string; replyT
   );
 }
 
-export default async function Mail({ searchParams }: { searchParams: Promise<{ tab?: string; id?: string; new?: string; err?: string; sent?: string }> }) {
+export default async function Mail({ searchParams }: { searchParams: Promise<{ tab?: string; id?: string; new?: string; err?: string; sent?: string; test?: string; to?: string; msg?: string }> }) {
   const t = await getT();
   const { clubId } = await requireStaff(true);
   const sp = await searchParams;
@@ -73,8 +88,13 @@ export default async function Mail({ searchParams }: { searchParams: Promise<{ t
   return (
     <div>
       <PageHeader title={t("Mail")} sub={t("Emails sent to your club address arrive here. Reply straight from the panel.")}>
-        <Link className="btn" href="/admin/mail?new=1">{t("New message")}</Link>
+        <div className="flex flex-wrap gap-2">
+          <form action={testEmail}><button className="btn-secondary">✉ {t("Send test email")}</button></form>
+          <Link className="btn" href="/admin/mail?new=1">{t("New message")}</Link>
+        </div>
       </PageHeader>
+      {sp.test === "ok" && <p className="mb-4 rounded-control bg-go/40 px-4 py-3 text-sm font-semibold text-forest">{t("Test email sent to {email}. If it doesn't arrive within a few minutes, check the spam folder.", { email: sp.to ?? "" })}</p>}
+      {sp.test === "err" && <p className="mb-4 rounded-control bg-red-50 px-4 py-3 text-sm text-red-800"><b>{t("The test email could not be sent.")}</b> {sp.msg}</p>}
       {!ready && (
         <div className="card mb-4 border-l-4 border-go text-sm">
           <b>{t("Mailbox not connected yet.")}</b> {t("To receive mail here, set RESEND_API_KEY, EMAIL_FROM and RESEND_WEBHOOK_SECRET in Vercel and point the domain's MX record to Resend.")}

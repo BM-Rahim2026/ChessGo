@@ -138,6 +138,25 @@ export async function sendFromPanel(o: {
   return true;
 }
 
+/**
+ * Email to a family or club member (login details, registration confirmation).
+ * Sent from the club mailbox so replies land in Poczta, and kept under "Sent" there.
+ * Returns the error text when sending failed, so the panel can show it.
+ */
+export async function mailMember(o: { clubId: string; clubName: string; to: string; subject: string; text: string }): Promise<{ ok: boolean; error?: string }> {
+  const mailbox = process.env.MAIL_INBOX?.trim() || null;
+  const from = senderFor(o.clubName, mailbox);
+  const r = await sendEmailFull({ to: o.to, subject: o.subject, text: o.text, from, replyTo: mailbox });
+  if (!r.ok) return { ok: false, error: r.error };
+  await db.mailMessage.create({
+    data: {
+      clubId: o.clubId, direction: "out", resendId: r.id ?? null, fromAddr: parseAddress(from ?? process.env.EMAIL_FROM ?? "").addr,
+      toAddrs: o.to, mailbox, subject: o.subject, text: o.text, readAt: new Date(),
+    },
+  }).catch(() => {}); // the email went out; a failed copy in Poczta must not break the caller
+  return { ok: true };
+}
+
 /** Short-lived download URL for an inbound attachment. */
 export async function attachmentUrl(emailId: string, attachmentId: string): Promise<string> {
   const a = await resendGet<{ download_url: string }>(

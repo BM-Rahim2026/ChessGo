@@ -3,6 +3,8 @@ import { randomBytes } from "crypto";
 import { db } from "./db";
 import { hashPassword } from "./auth";
 import { phoneDigits } from "./format";
+import { mailMember } from "./mail";
+import { appUrl } from "./appUrl";
 
 /** How an account signs in: its email, or its phone number. */
 export const loginName = (u: { email: string | null; phone: string | null }) => u.email ?? (u.phone ? `tel. ${u.phone}` : "—");
@@ -60,4 +62,33 @@ export async function resetLogin(clubId: string, userId: string) {
   await db.user.update({ where: { id: user.id }, data: { passwordHash: await hashPassword(password), mustChangePassword: true } });
   await db.authSession.deleteMany({ where: { userId: user.id } });
   return { user, password };
+}
+
+/**
+ * Email the sign-in details to a new member (or after a password reset).
+ * Returns null when the account has no email address (share the password in person / by phone).
+ */
+export async function emailLoginDetails(o: {
+  clubId: string; clubName: string; password: string; reset?: boolean;
+  user: { name: string; email: string | null; phone: string | null };
+}): Promise<{ ok: boolean; error?: string } | null> {
+  if (!o.user.email) return null;
+  const login = [o.user.email, o.user.phone && `numer telefonu ${o.user.phone}`].filter(Boolean).join(" lub ");
+  const text =
+    `Dzień dobry ${o.user.name},\n\n` +
+    (o.reset ? `ustawiliśmy nowe hasło tymczasowe do Twojego konta w ${o.clubName}.\n\n` : `utworzyliśmy dla Ciebie konto w portalu ${o.clubName}.\n\n`) +
+    `Strona logowania: ${appUrl()}/login\nLogin: ${login}\nHasło tymczasowe: ${o.password}\n\n` +
+    `Po zalogowaniu system poprosi o ustawienie własnego hasła.\n\nPozdrawiamy,\n${o.clubName}\n\n` +
+    `---\nYour ${o.clubName} sign-in: ${appUrl()}/login — login ${o.user.email}, temporary password ${o.password}. You will be asked to choose your own password.\n`;
+  return mailMember({
+    clubId: o.clubId, clubName: o.clubName, to: o.user.email,
+    subject: o.reset ? `Nowe hasło tymczasowe — ${o.clubName}` : `Twoje konto w ${o.clubName} — dane logowania`,
+    text,
+  });
+}
+
+/** One sentence for the admin: was the email with the login details sent? */
+export function mailNote(t: (s: string, v?: Record<string, string | number>) => string, r: { ok: boolean; error?: string } | null, email: string | null) {
+  if (!r) return t("No email address, so nothing was emailed — share the password with the family.");
+  return r.ok ? t("The login details were emailed to {email}.", { email: email ?? "" }) : t("The email to {email} could not be sent ({error}) — share the password with the family.", { email: email ?? "", error: r.error ?? "?" });
 }

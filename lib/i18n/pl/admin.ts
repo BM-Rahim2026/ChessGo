@@ -652,4 +652,12 @@ export const ADMIN: Record<string, string> = {
   "The game starts right away — both students find it under “Graj”. Great for lessons and practice matches.": "Partia zaczyna się od razu — obaj uczniowie znajdą ją w zakładce „Graj”. Świetne na zajęcia i sparingi.",
   "You need at least two students with a login.": "Potrzebujesz co najmniej dwóch uczniów z kontem.",
   "You are playing this game": "Grasz w tej partii",
+  // Emails to families
+  "Send test email": "Wyślij testowy e-mail",
+  "Test email sent to {email}. If it doesn't arrive within a few minutes, check the spam folder.": "Testowy e-mail wysłany na {email}. Jeśli nie dotrze w ciągu kilku minut, sprawdź folder spam.",
+  "The test email could not be sent.": "Nie udało się wysłać testowego e-maila.",
+  "No email address, so nothing was emailed — share the password with the family.": "Brak adresu e-mail, więc nic nie zostało wysłane — przekaż hasło rodzinie.",
+  "The login details were emailed to {email}.": "Dane logowania wysłano e-mailem na {email}.",
+  "The email to {email} could not be sent ({error}) — share the password with the family.": "Nie udało się wysłać e-maila na {email} ({error}) — przekaż hasło rodzinie.",
+  "We send the link to the email address on your account. No email in the system? Ask the club to reset your password.": "Link wyślemy na adres e-mail przypisany do konta. Nie masz e-maila w systemie? Poproś klub o zresetowanie hasła.",
 };

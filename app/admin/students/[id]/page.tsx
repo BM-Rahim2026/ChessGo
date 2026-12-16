@@ -9,7 +9,7 @@ import { fmtDate, money, str, optStr, dayKey, validParent, phoneDigits, PHONE_PA
 import { setXp, studentMetrics, evaluateBadges } from "@/lib/gamification";
 import { displayStreak } from "@/lib/streak";
 import { LeagueBadge } from "@/components/Brand";
-import { findOrCreateParent, createLogin, resetLogin, loginName } from "@/lib/people";
+import { findOrCreateParent, createLogin, resetLogin, loginName, emailLoginDetails, mailNote } from "@/lib/people";
 import { ActionForm, type ActionResult } from "@/components/ActionForm";
 import { getT } from "@/lib/i18n/server";
 
@@ -138,7 +138,9 @@ async function makeLogin(_prev: ActionResult, fd: FormData): Promise<ActionResul
   if (!r) return { ok: false, message: t("That email or phone number already has a login.") };
   // No revalidatePath here: refreshing would remove this form together with the one-time password message.
   const how = [r.user.email, r.user.phone && `tel. ${r.user.phone}`].filter(Boolean).join(t(" or "));
-  return { ok: true, message: t("Login created — sign in with {email}. Temporary password: {pw} (shown once; share it with the family).", { email: how, pw: r.password }) };
+  const club = await db.club.findUniqueOrThrow({ where: { id: clubId }, select: { name: true } });
+  const mailed = await emailLoginDetails({ clubId, clubName: club.name, user: r.user, password: r.password });
+  return { ok: true, message: t("Login created — sign in with {email}. Temporary password: {pw} (shown once; share it with the family).", { email: how, pw: r.password }) + " " + mailNote(t, mailed, r.user.email) };
 }
 
 async function resetPw(_p: ActionResult, fd: FormData): Promise<ActionResult> {
@@ -150,7 +152,10 @@ async function resetPw(_p: ActionResult, fd: FormData): Promise<ActionResult> {
   const linked = s.userId === userId || (await db.parent.findFirst({ where: { userId, children: { some: { studentId: s.id } } } }));
   if (!linked) return { ok: false, message: t("Login not linked to this student.") };
   const r = await resetLogin(clubId, userId);
-  return r ? { ok: true, message: t("New temporary password for {email}: {pw} (shown once).", { email: loginName(r.user), pw: r.password }) } : { ok: false, message: t("Login not found.") };
+  if (!r) return { ok: false, message: t("Login not found.") };
+  const club = await db.club.findUniqueOrThrow({ where: { id: clubId }, select: { name: true } });
+  const mailed = await emailLoginDetails({ clubId, clubName: club.name, user: r.user, password: r.password, reset: true });
+  return { ok: true, message: t("New temporary password for {email}: {pw} (shown once).", { email: loginName(r.user), pw: r.password }) + " " + mailNote(t, mailed, r.user.email) };
 }
 
 async function deleteStudent(fd: FormData) {

@@ -3,6 +3,7 @@ import { validEmail, validPhone } from "./format";
 import { redirect } from "next/navigation";
 import { db } from "./db";
 import { sendEmail, appUrl } from "./email";
+import { mailMember } from "./mail";
 
 function s(fd: FormData, k: string, max = 200) {
   return String(fd.get(k) ?? "").trim().slice(0, max);
@@ -49,6 +50,19 @@ export async function submitPublicForm(fd: FormData) {
     await sendEmail(club.email, `${kind === "trial" ? "Nowe zgłoszenie na zajęcia próbne" : "Nowy zapis"}: ${s(fd, "childFirst")} ${s(fd, "childLast")}`,
       `${s(fd, "parentFirst")} ${s(fd, "parentLast")} (${[phone, email].filter(Boolean).join(", ")})\n` +
       `${group ? "Grupa: " + group.name + "\n" : ""}${s(fd, "message") ? "\n" + s(fd, "message", 2000) + "\n" : ""}\nOtwórz zgłoszenia: ${appUrl()}/admin/inbox\n`, email || null);
+  }
+  if (email) {
+    // Confirmation for the family (Polish, with a short English line).
+    const en = s(fd, "lang") === "en";
+    const what = kind === "trial" ? (en ? "trial lesson request" : "zgłoszenie na zajęcia próbne") : en ? "registration" : "zgłoszenie zapisu";
+    const child = `${s(fd, "childFirst")} ${s(fd, "childLast")}`;
+    await mailMember({
+      clubId: club.id, clubName: club.name, to: email,
+      subject: en ? `${club.name}: we received your ${what}` : `${club.name}: otrzymaliśmy Twoje ${what}`,
+      text: en
+        ? `Hello ${s(fd, "parentFirst")},\n\nThank you! We received your ${what} for ${child}${group ? ` (group: ${group.name})` : ""}.\nWe will contact you soon. You can reply to this email with any questions.\n\n${club.name}\n`
+        : `Dzień dobry ${s(fd, "parentFirst")},\n\ndziękujemy! Otrzymaliśmy ${what} dla: ${child}${group ? ` (grupa: ${group.name})` : ""}.\nWkrótce się z Państwem skontaktujemy. W razie pytań wystarczy odpowiedzieć na tę wiadomość.\n\nPozdrawiamy,\n${club.name}\n`,
+    }).catch(() => {}); // never block the sign-up on email
   }
   redirect(q("sent"));
 }

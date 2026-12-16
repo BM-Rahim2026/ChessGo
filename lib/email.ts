@@ -18,13 +18,13 @@ export type SendOptions = {
 };
 
 /** Low-level send; returns Resend's id on success. */
-export async function sendEmailFull(o: SendOptions): Promise<{ ok: boolean; id?: string }> {
+export async function sendEmailFull(o: SendOptions): Promise<{ ok: boolean; id?: string; error?: string }> {
   const reply = (o.replyTo || process.env.EMAIL_REPLY_TO || "").trim() || undefined;
   const key = process.env.RESEND_API_KEY?.trim();
   const from = (o.from || process.env.EMAIL_FROM || "").trim();
   if (!key || !from) {
     console.log(`[email not configured] To: ${o.to}\nSubject: ${o.subject}\n\n${o.text}\n`);
-    return { ok: false };
+    return { ok: false, error: "Email is not configured (RESEND_API_KEY / EMAIL_FROM missing)." };
   }
   try {
     const res = await fetch(`${(process.env.RESEND_BASE_URL || "https://api.resend.com").replace(/\/$/, "")}/emails`, {
@@ -37,14 +37,17 @@ export async function sendEmailFull(o: SendOptions): Promise<{ ok: boolean; id?:
       }),
     });
     if (!res.ok) {
-      console.error("[email] Resend error", res.status, await res.text());
-      return { ok: false };
+      const body = await res.text();
+      console.error("[email] Resend error", res.status, body);
+      let msg = body;
+      try { msg = (JSON.parse(body) as { message?: string }).message || body; } catch { /* plain text */ }
+      return { ok: false, error: `Resend ${res.status}: ${msg.slice(0, 300)}` };
     }
     const j = (await res.json().catch(() => ({}))) as { id?: string };
     return { ok: true, id: j.id };
   } catch (e) {
     console.error("[email] send failed", e);
-    return { ok: false };
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
   }
 }
 
