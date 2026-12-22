@@ -13,6 +13,7 @@ import { str, optStr, dayKey } from "@/lib/format";
 import { solvePuzzle } from "@/lib/gamification";
 import { getT } from "@/lib/i18n/server";
 import { PUZZLE_THEMES, guessTheme, isTheme, themeLabel } from "@/lib/puzzleThemes";
+import { importLichess, LEVELS, libraryCount } from "@/lib/lichessLibrary";
 
 const FEN_RE = /^([pnbrqkPNBRQK1-8]{1,8}\/){7}[pnbrqkPNBRQK1-8]{1,8}( [wb])?/;
 
@@ -38,6 +39,15 @@ async function createPuzzle(fd: FormData) {
     data: { clubId, title, theme, fen, solution: line.join(" "), altSolutions: alts.value, hint: optStr(fd.get("hint")), rating: Number(fd.get("rating")) || 1000, dailyDate },
   });
   redirect(`/admin/puzzles/${p.id}?new=1`);
+}
+
+async function importFromLichess(fd: FormData) {
+  "use server";
+  const { clubId } = await requireStaff();
+  const t = await getT();
+  const n = await importLichess(clubId, str(fd.get("theme")) || "any", str(fd.get("level")), Number(fd.get("count")) || 10, t);
+  revalidatePath("/admin/puzzles");
+  redirect(`/admin/puzzles?imported=${n}&show=all`);
 }
 
 async function setDaily(fd: FormData) {
@@ -73,7 +83,7 @@ async function deletePuzzle(fd: FormData) {
 
 const PAGE_SIZE = 24;
 
-export default async function Puzzles({ searchParams }: { searchParams: Promise<{ err?: string; q?: string; show?: string; page?: string; line?: string; type?: string }> }) {
+export default async function Puzzles({ searchParams }: { searchParams: Promise<{ err?: string; imported?: string; q?: string; show?: string; page?: string; line?: string; type?: string }> }) {
   const t = await getT();
   const sp = await searchParams;
   const { err } = sp;
@@ -134,6 +144,32 @@ export default async function Puzzles({ searchParams }: { searchParams: Promise<
     <div>
       <PageHeader title={t("Puzzles")} sub={t("Schedule one daily puzzle per day. Each solved daily puzzle adds a step to the student's Move Trail.")} />
       {err && <div className="card mb-4 text-sm text-red-800">{err === "fen" ? t("The FEN is not a valid chess position.") : err === "alt" ? t("Alternative solution no. {n} contains an illegal move or a false # / +.", { n: sp.line ?? "?" }) : t("The solution contains an illegal move. Use moves like Rd8# or Qh5 Nf6 Qxf7#.")}</div>}
+      {sp.imported !== undefined && (
+        <div className={`card mb-4 text-sm ${Number(sp.imported) ? "bg-mint text-forest" : "text-amber-900"}`} role="status">
+          {Number(sp.imported) ? `✓ ${t("Added {n} puzzles from Lichess.", { n: sp.imported })}` : t("No new puzzles of this type and level left: the club already has all of them.")}
+        </div>
+      )}
+      <details className="card mb-6" open={allCount === 0}>
+        <summary className="cursor-pointer font-display text-lg font-semibold text-forest">♞ {t("Import puzzles from Lichess")} <span className="text-sm font-normal text-ink-soft">· {t("{n} checked puzzles to choose from", { n: libraryCount() })}</span></summary>
+        <p className="muted mt-2">{t("Free puzzles from the Lichess database (public domain), chosen by type and level. Positions the club already has are skipped.")}</p>
+        <form action={importFromLichess} className="mt-3 flex flex-wrap items-end gap-3">
+          <Field label={t("Type")}>
+            <select className="input" name="theme" defaultValue="any">
+              <option value="any">{t("Any type")}</option>
+              {PUZZLE_THEMES.map(([k, l]) => <option key={k} value={k}>{t(l)}</option>)}
+            </select>
+          </Field>
+          <Field label={t("Level")}>
+            <select className="input" name="level" defaultValue="easy">
+              {LEVELS.map(([k, , , l]) => <option key={k} value={k}>{t(l)}</option>)}
+            </select>
+          </Field>
+          <Field label={t("How many")}>
+            <select className="input" name="count" defaultValue="10">{[5, 10, 25, 50, 100].map((n) => <option key={n}>{n}</option>)}</select>
+          </Field>
+          <button className="btn">{t("Import")}</button>
+        </form>
+      </details>
       <div className="card mb-6">
         <h2 className="h2 mb-2">{t("Daily schedule")}</h2>
         {upcoming.length === 0 ? <p className="muted">{t("No daily puzzle scheduled from today. Students will see none.")}</p> : (
