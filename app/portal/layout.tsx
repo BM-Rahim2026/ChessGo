@@ -21,7 +21,7 @@ export default async function PortalLayout({ children }: { children: React.React
     ? [
         { href: "/portal", label: t("My progress"), icon: "★" },
         { href: "/portal/puzzle", label: t("Daily puzzle"), icon: "🧩" },
-        { href: "/portal/play", label: waiting ? `${t("Play")} (${waiting})` : t("Play"), icon: "♞" },
+        { href: "/portal/play", label: t("Play"), icon: "♞", badge: waiting },
         { href: "/nauka", label: t("Learn to play"), icon: "🎓" },
       ]
     : [{ href: "/portal", label: t("My children"), icon: "☺" }, { href: "/portal/shop", label: t("Club shop"), icon: "🛍" }, { href: "/portal/orders", label: t("My orders"), icon: "📦" }];

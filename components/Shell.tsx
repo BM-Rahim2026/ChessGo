@@ -2,10 +2,11 @@ import Link from "next/link";
 import { Logo } from "./Brand";
 import { LanguageSwitch } from "./LanguageSwitch";
 import { Bell } from "./Bell";
+import { SideNav, type SideItem } from "./SideNav";
 import { getLocale } from "@/lib/i18n/server";
 import { makeT } from "@/lib/i18n/core";
 
-export type NavItem = { href: string; label: string; icon?: string };
+export type NavItem = SideItem;
 
 export async function Shell({ title, sub, nav, userName, children, notifications }: {
   title: string; sub?: string; nav: NavItem[]; userName: string; children: React.ReactNode;
@@ -27,13 +28,7 @@ export async function Shell({ title, sub, nav, userName, children, notifications
           </div>
           {notifications && <Bell href={notifications.href} initial={notifications.count} label={t("Notifications")} labelNew={t("Notifications ({n} new)", { n: "{n}" })} />}
         </div>
-        <nav className="flex gap-1 overflow-x-auto px-2 pb-2 md:flex-col md:overflow-visible">
-          {nav.map((n) => (
-            <Link key={n.href} href={n.href} className="flex min-h-[40px] items-center whitespace-nowrap rounded-control px-3 text-[15px] text-ink hover:bg-mint hover:text-forest">
-              <span className="mr-2 inline-block w-5 text-center" aria-hidden>{n.icon}</span>{n.label}
-            </Link>
-          ))}
-        </nav>
+        <SideNav items={nav} menuLabel={t("Menu")} />
         <div className="hidden border-t border-ink/10 px-5 py-4 text-sm text-ink-soft md:block">
           <LanguageSwitch locale={locale} className="mb-3" />
           <div className="truncate">{userName}</div>

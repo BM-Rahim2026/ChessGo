@@ -10,33 +10,38 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const { user, club } = await requireStaff();
   const isAdmin = user.role === "club_admin";
   const t = await getT();
-  const unreadMail = isAdmin
-    ? await db.mailMessage.count({ where: { clubId: club.id, direction: "in", archived: false, readAt: null } }).catch(() => 0)
-    : 0;
+  const [unreadMail, newInquiries] = isAdmin
+    ? await Promise.all([
+        db.mailMessage.count({ where: { clubId: club.id, direction: "in", archived: false, readAt: null } }).catch(() => 0),
+        db.formSubmission.count({ where: { clubId: club.id, status: "new" } }).catch(() => 0),
+      ])
+    : [0, 0];
   const unreadNotes = await unreadCount(user.id);
+  // Grouped so people find things by what they want to do.
+  const daily = t("Every day"), learn = t("Learning & games"), money = t("Money"), comms = t("Messages"), clubS = t("Club & settings");
   const nav: NavItem[] = [
-    { href: "/admin", label: t("Dashboard"), icon: "▦" },
-    { href: "/admin/groups", label: t("Groups & schedule"), icon: "◫" },
-    { href: "/admin/students", label: t("Students"), icon: "☺" },
-    { href: "/admin/attendance", label: t("Attendance"), icon: "✓" },
-    { href: "/admin/gamification", label: t("XP & badges"), icon: "★" },
-    { href: "/admin/puzzles", label: t("Puzzles"), icon: "🧩" },
-    { href: "/admin/games", label: t("Games"), icon: "♞" },
-    { href: "/admin/tournaments", label: t("Tournaments"), icon: "♜" },
+    { href: "/admin", label: t("Dashboard"), icon: "▦", section: daily },
+    { href: "/admin/attendance", label: t("Attendance"), icon: "✓", section: daily },
+    { href: "/admin/students", label: t("Students"), icon: "☺", section: daily },
+    { href: "/admin/groups", label: t("Groups & schedule"), icon: "◫", section: daily },
+    { href: "/admin/puzzles", label: t("Puzzles"), icon: "🧩", section: learn },
+    { href: "/admin/games", label: t("Games"), icon: "♞", section: learn },
+    { href: "/admin/tournaments", label: t("Tournaments"), icon: "♜", section: learn },
+    { href: "/admin/gamification", label: t("XP & badges"), icon: "★", section: learn },
     ...(isAdmin
       ? [
-          { href: "/admin/payments", label: t("Tuition payments"), icon: "💳" },
-          { href: "/admin/plans", label: t("Price plans"), icon: "🏷" },
-          { href: "/admin/mail", label: unreadMail ? `${t("Mail")} (${unreadMail})` : t("Mail"), icon: "📨" },
-          { href: "/admin/inbox", label: t("Inbox"), icon: "✉" },
-          { href: "/admin/crm", label: t("Schools CRM"), icon: "🏫" },
-          { href: "/admin/shop", label: t("Shop"), icon: "🛍" },
-          { href: "/admin/orders", label: t("Orders"), icon: "📦" },
-          { href: "/admin/reports", label: t("Reports"), icon: "📈" },
-          { href: "/admin/club", label: t("Club page & news"), icon: "🌐" },
-          { href: "/admin/staff", label: t("Coaches & staff"), icon: "👤" },
-          { href: "/admin/import", label: t("Import students"), icon: "⇪" },
-          { href: "/admin/billing", label: t("Subscription"), icon: "⚙" },
+          { href: "/admin/inbox", label: t("Inbox"), icon: "✉", badge: newInquiries, section: comms },
+          { href: "/admin/mail", label: t("Mail"), icon: "📨", badge: unreadMail, section: comms },
+          { href: "/admin/payments", label: t("Tuition payments"), icon: "💳", section: money },
+          { href: "/admin/plans", label: t("Price plans"), icon: "🏷", section: money },
+          { href: "/admin/shop", label: t("Shop"), icon: "🛍", section: money },
+          { href: "/admin/orders", label: t("Orders"), icon: "📦", section: money },
+          { href: "/admin/reports", label: t("Reports"), icon: "📈", section: money },
+          { href: "/admin/club", label: t("Club page & news"), icon: "🌐", section: clubS },
+          { href: "/admin/staff", label: t("Coaches & staff"), icon: "👤", section: clubS },
+          { href: "/admin/crm", label: t("Schools CRM"), icon: "🏫", section: clubS },
+          { href: "/admin/import", label: t("Import students"), icon: "⇪", section: clubS },
+          { href: "/admin/billing", label: t("Subscription"), icon: "⚙", section: clubS },
         ]
       : []),
   ];

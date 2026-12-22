@@ -128,7 +128,7 @@ export default async function Students({ searchParams }: { searchParams: Promise
         </div>
       )}
       {user.role === "club_admin" && (
-        <div className="card mt-6">
+        <div id="add" className="card mt-6 scroll-mt-4">
           <h2 className="h2 mb-3">{t("Add student")}</h2>
           <form action={createStudent} className="grid-form">
             <Field label={t("First name")}><input className="input" name="firstName" required /></Field>

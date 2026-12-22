@@ -197,7 +197,7 @@ export default async function Puzzles({ searchParams }: { searchParams: Promise<
         ))}
       </div>
       <Pager />
-      <div className="card mt-6">
+      <div id="new" className="card mt-6 scroll-mt-4">
         <h2 className="h2 mb-3">{t("New puzzle")}</h2>
         <form action={createPuzzle} className="grid-form">
           <Field label={t("Title")}><input className="input" name="title" required placeholder={t("Mate in 1")} /></Field>
