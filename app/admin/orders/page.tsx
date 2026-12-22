@@ -40,7 +40,7 @@ export default async function Orders({ searchParams }: { searchParams: Promise<{
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <div className="font-semibold">{o.parent.firstName} {o.parent.lastName} <span className="muted font-normal">· {o.parent.email}{o.parent.phone ? ` · ${o.parent.phone}` : ""}</span></div>
-                <div className="muted">#{o.id.slice(-6).toUpperCase()} · {fmtDate(o.createdAt)} · {o.paymentMethod === "stripe" ? t("Card (Stripe)") : t("Pay at club")}</div>
+                <div className="muted">#{o.id.slice(-6).toUpperCase()} · {fmtDate(o.createdAt)} · {o.paymentMethod === "stripe" ? t("Card (Stripe)") : o.paymentMethod === "autopay" ? t("Online (Autopay)") : t("Pay at club")}</div>
                 <ul className="mt-2 text-sm">{o.lines.map((l) => <li key={l.id}>{l.qty} × {l.name} — {money(l.unitCts * l.qty, club.currency)}</li>)}</ul>
                 {o.note && <p className="muted mt-1">{t("Note")}: {o.note}</p>}
               </div>

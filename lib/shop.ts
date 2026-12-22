@@ -10,7 +10,7 @@ export class StockError extends Error {
 }
 
 /** Create an order and reserve stock atomically. */
-export async function placeOrder(clubId: string, parentId: string, lines: CartLine[], paymentMethod: "stripe" | "at_club", note?: string | null) {
+export async function placeOrder(clubId: string, parentId: string, lines: CartLine[], paymentMethod: "stripe" | "autopay" | "at_club", note?: string | null) {
   const clean = lines.filter((l) => l.qty > 0 && l.qty <= 20);
   if (!clean.length) throw new StockError("Your cart is empty.");
   return db.$transaction(async (tx) => {

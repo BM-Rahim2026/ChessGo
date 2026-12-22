@@ -656,3 +656,20 @@ model Notification {
 
   @@index([userId, readAt, createdAt])
 }
+
+/// One attempt to pay online through Autopay. `id` is sent to Autopay as OrderID.
+model OnlinePayment {
+  id          String    @id @default(cuid())
+  clubId      String
+  feeId       String?
+  orderId     String?
+  amountCts   Int
+  currency    String
+  status      String    @default("started") // started | pending | paid | failed
+  remoteId    String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([feeId])
+  @@index([orderId])
+}

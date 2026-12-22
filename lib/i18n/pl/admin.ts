@@ -728,4 +728,11 @@ export const ADMIN: Record<string, string> = {
   "{n} parent account(s) waiting for your approval": "Konta rodziców czekające na zatwierdzenie: {n}",
   "{n} shop order(s) to hand over": "Zamówienia ze sklepu do wydania: {n}",
   "{n} unread email(s)": "Nieprzeczytane e-maile: {n}",
+  "Autopay (BLIK, transfer, card) or pay at club": "Autopay (BLIK, przelew, karta) lub płatność w klubie",
+  "Autopay connected": "Autopay podłączone",
+  "Online (Autopay)": "Online (Autopay)",
+  "Online payment is off: add AUTOPAY_SERVICE_ID and AUTOPAY_SHARED_KEY in Vercel. Parents will see bank-transfer details or 'pay at the club'.": "Płatności online są wyłączone: dodaj AUTOPAY_SERVICE_ID i AUTOPAY_SHARED_KEY w Vercel. Rodzice zobaczą dane do przelewu lub „zapłać w klubie”.",
+  "parents pay by BLIK, bank transfer or card": "rodzice płacą BLIK-iem, przelewem lub kartą",
+  "pay at club (add Autopay keys to enable online payment)": "płatność w klubie (dodaj klucze Autopay, aby włączyć płatności online)",
+  "method:autopay": "online (Autopay)",
 };

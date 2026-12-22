@@ -3,7 +3,9 @@ import type { Metadata } from "next";
 import { db } from "@/lib/db";
 import { startFeeCheckout } from "@/lib/fees";
 import { syncCheckout } from "@/lib/shop";
-import { stripeEnabled, logStripeError } from "@/lib/stripe";
+import { logStripeError } from "@/lib/stripe";
+import { startAutopay } from "@/lib/autopay";
+import { onlineProvider } from "@/lib/payments";
 import { Logo } from "@/components/Brand";
 import { Feedback } from "@/components/Brand";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
@@ -20,7 +22,11 @@ async function pay(fd: FormData) {
   const token = String(fd.get("token") ?? "");
   let url: string;
   try {
-    url = await startFeeCheckout(token);
+    if (onlineProvider() === "autopay") {
+      const fee = await db.feeInvoice.findUnique({ where: { payToken: token }, include: { club: true } });
+      if (!fee || fee.paidAt) throw new Error("Not payable");
+      url = await startAutopay({ clubId: fee.clubId, feeId: fee.id, amountCts: fee.amountCts, currency: fee.club.currency });
+    } else url = await startFeeCheckout(token);
   } catch (e) {
     logStripeError("fee-checkout", e);
     redirect(`/pay/${token}?error=1`);
@@ -28,7 +34,7 @@ async function pay(fd: FormData) {
   redirect(url);
 }
 
-export default async function PayPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ session_id?: string; error?: string }> }) {
+export default async function PayPage({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ session_id?: string; error?: string; returned?: string }> }) {
   const { token } = await params;
   const sp = await searchParams;
   if (!/^[a-f0-9]{32,96}$/.test(token)) notFound();
@@ -42,7 +48,8 @@ export default async function PayPage({ params, searchParams }: { params: Promis
   const locale = await getLocale();
   const t = makeT(locale);
   const overdue = !fee.paidAt && fee.dueDate < new Date();
-  const online = stripeEnabled();
+  const provider = onlineProvider();
+  const online = provider !== null;
 
   return (
     <main className="mx-auto max-w-md px-4 py-10">
@@ -65,12 +72,13 @@ export default async function PayPage({ params, searchParams }: { params: Promis
             <Feedback title={t("Paid. Thank you!")}>{t("Payment received on {date}.", { date: fmtDate(fee.paidAt) })}</Feedback>
           ) : (
             <>
+              {sp.returned && <p className="mb-3 rounded-control bg-amber-50 p-3 text-sm text-amber-900" role="status">{t("Thank you! We are waiting for the bank to confirm the payment. Refresh this page in a minute.")}</p>}
               {sp.error && <p className="mb-3 rounded-control bg-red-50 p-3 text-sm text-red-800">{t("Online payment is not available right now. Please try again later or use a bank transfer.")}</p>}
               {online && (
                 <form action={pay}>
                   <input type="hidden" name="token" value={token} />
                   <button className="btn btn-lg w-full">{t("Pay online")}</button>
-                  <p className="muted mt-2 text-center">{t("BLIK, Przelewy24 or card · secure payment by Stripe")}</p>
+                  <p className="muted mt-2 text-center">{provider === "autopay" ? t("BLIK, bank transfer or card · secure payment by Autopay") : t("BLIK, Przelewy24 or card · secure payment by Stripe")}</p>
                 </form>
               )}
               {fee.club.paymentInfo && (

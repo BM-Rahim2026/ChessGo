@@ -8,7 +8,9 @@ import { CopyLink } from "@/components/CopyLink";
 import { money, monthKey, str, fmtDate } from "@/lib/format";
 import { generateMonthly, sendFeeToParents, payUrl } from "@/lib/fees";
 import { emailEnabled } from "@/lib/email";
-import { stripeEnabled, stripeStatus } from "@/lib/stripe";
+import { stripeStatus } from "@/lib/stripe";
+import { autopayEnabled, autopayMode } from "@/lib/autopay";
+import { onlineProvider } from "@/lib/payments";
 import { getT } from "@/lib/i18n/server";
 
 async function generate(_p: ActionResult, fd: FormData): Promise<ActionResult> {
@@ -79,7 +81,8 @@ export default async function Payments({ searchParams }: { searchParams: Promise
   const paid = all.filter((i) => i.paidAt).reduce((a, i) => a + i.amountCts, 0);
   const unsent = all.filter((i) => !i.paidAt && !i.sentAt).length;
   const q = (v: string) => `/admin/payments?period=${period}&view=${v}`;
-  const stripe = await stripeStatus();
+  const provider = onlineProvider();
+  const stripe = provider === "stripe" ? await stripeStatus() : null;
 
   return (
     <div>
@@ -87,6 +90,11 @@ export default async function Payments({ searchParams }: { searchParams: Promise
         <Link href="/admin/plans" className="btn-secondary">{t("Price plans")}</Link>
       </PageHeader>
 
+      {autopayEnabled() && (
+        <div className="mb-4 rounded-card bg-mint p-3 text-sm text-forest" role="status">
+          ✓ {t("Autopay connected")} · <strong>{autopayMode() === "test" ? t("test mode (sandbox)") : t("live mode")}</strong> · {t("parents pay by BLIK, bank transfer or card")}
+        </div>
+      )}
       {stripe && (
         <div className={`mb-4 rounded-card p-3 text-sm ${stripe.ok && stripe.chargesEnabled ? "bg-mint text-forest" : "bg-red-50 text-red-900"}`} role="status">
           {stripe.ok
@@ -94,9 +102,9 @@ export default async function Payments({ searchParams }: { searchParams: Promise
             : <>⚠ {t("Stripe error")}: {stripe.reason}</>}
         </div>
       )}
-      {(!stripeEnabled() || !emailEnabled()) && (
+      {(!provider || !emailEnabled()) && (
         <div className="mb-4 rounded-card bg-[#FFF8D6] p-3 text-sm text-ink">
-          {!stripeEnabled() && <p>⚠ {t("Online payment is off: add STRIPE_SECRET_KEY in Vercel. Parents will see bank-transfer details or 'pay at the club'.")}</p>}
+          {!provider && <p>⚠ {t("Online payment is off: add AUTOPAY_SERVICE_ID and AUTOPAY_SHARED_KEY in Vercel. Parents will see bank-transfer details or 'pay at the club'.")}</p>}
           {!emailEnabled() && <p>⚠ {t("Email is off: add RESEND_API_KEY and EMAIL_FROM in Vercel. Until then use 'Copy link' and send it by WhatsApp or SMS.")}</p>}
         </div>
       )}

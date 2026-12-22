@@ -2,7 +2,9 @@ import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { portalContext } from "@/lib/portal";
 import { placeOrder, startCheckout, cancelOrder, StockError } from "@/lib/shop";
-import { stripeEnabled, logStripeError } from "@/lib/stripe";
+import { logStripeError } from "@/lib/stripe";
+import { startAutopay } from "@/lib/autopay";
+import { onlineProvider } from "@/lib/payments";
 import { appUrl } from "@/lib/appUrl";
 import { PageHeader, Empty } from "@/components/ui";
 import { money, optStr } from "@/lib/format";
@@ -15,7 +17,8 @@ async function order(fd: FormData) {
   const lines = [...fd.entries()]
     .filter(([k]) => k.startsWith("qty_"))
     .map(([k, v]) => ({ variantId: k.slice(4), qty: Math.trunc(Number(v)) || 0 }));
-  const method = fd.get("method") === "stripe" && stripeEnabled() ? "stripe" : "at_club";
+  const provider = onlineProvider();
+  const method = fd.get("method") === "online" && provider ? provider : "at_club";
   let o;
   try {
     o = await placeOrder(club.id, parent.id, lines, method, optStr(fd.get("note")));
@@ -23,14 +26,16 @@ async function order(fd: FormData) {
     if (e instanceof StockError) redirect(`/portal/shop?error=${encodeURIComponent((await getT())(e.message, e.vars))}`);
     throw e;
   }
-  if (method === "stripe") {
+  if (method !== "at_club") {
     let url: string;
     try {
-      url = await startCheckout(o.id, appUrl());
+      url = method === "autopay"
+        ? await startAutopay({ clubId: club.id, orderId: o.id, amountCts: o.totalCts, currency: club.currency })
+        : await startCheckout(o.id, appUrl());
     } catch (e) {
       logStripeError("shop-checkout", e);
       await cancelOrder(o.id);
-      redirect(`/portal/shop?error=${encodeURIComponent((await getT())("Card payment is unavailable right now. Please choose pay at club."))}`);
+      redirect(`/portal/shop?error=${encodeURIComponent((await getT())("Online payment is unavailable right now. Please choose pay at club."))}`);
     }
     redirect(url);
   }
@@ -43,7 +48,7 @@ export default async function Shop({ searchParams }: { searchParams: Promise<{ e
   const { error } = await searchParams;
   const t = await getT();
   const items = await db.shopItem.findMany({ where: { clubId: club.id, active: true }, include: { variants: { orderBy: { label: "asc" } } }, orderBy: [{ category: "asc" }, { name: "asc" }] });
-  const stripe = stripeEnabled();
+  const provider = onlineProvider();
   return (
     <div>
       <PageHeader title={t("Club shop")} sub={t("Pick quantities, then choose how to pay.")} />
@@ -69,8 +74,8 @@ export default async function Shop({ searchParams }: { searchParams: Promise<{ e
           </div>
           <div className="card mt-6 space-y-3">
             <h2 className="h2">{t("Payment")}</h2>
-            {stripe && <label className="flex items-center gap-2 text-sm"><input type="radio" name="method" value="stripe" defaultChecked /> {t("Pay now by card (Stripe)")}</label>}
-            <label className="flex items-center gap-2 text-sm"><input type="radio" name="method" value="at_club" defaultChecked={!stripe} /> {t("Pay at the club when collecting")}</label>
+            {provider && <label className="flex items-center gap-2 text-sm"><input type="radio" name="method" value="online" defaultChecked /> {provider === "autopay" ? t("Pay now online (BLIK, bank transfer, card)") : t("Pay now by card (Stripe)")}</label>}
+            <label className="flex items-center gap-2 text-sm"><input type="radio" name="method" value="at_club" defaultChecked={!provider} /> {t("Pay at the club when collecting")}</label>
             <input className="input" name="note" placeholder={t("Note for the club (optional)")} maxLength={300} />
             <p className="muted">{t("By placing an order you accept the")} <a href="/regulamin" target="_blank" className="font-semibold text-forest underline">{t("Terms of service")}</a>{t(", including pickup at the club and the 14-day right of withdrawal.")}</p>
             <button className="btn btn-lg">{t("Place order")}</button>

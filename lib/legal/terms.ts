@@ -57,12 +57,12 @@ export function terms(locale: Locale, c: LegalCtx): { title: string; intro: stri
       { h: "Opłaty za zajęcia", body: [
         "Wysokość opłat wynika z cennika (abonamentu) przypisanego Uczniowi, udostępnionego w Serwisie, w panelu Rodzica lub w prośbie o płatność. Ceny podawane są w złotych polskich (PLN) i są cenami końcowymi.",
         "Fundacja przekazuje Rodzicowi prośbę o płatność (e-mailem, w panelu Rodzica lub w formie linku) wskazującą kwotę, okres i termin płatności.",
-        "Płatności można dokonać: online za pośrednictwem operatora płatności Stripe (BLIK, Przelewy24, karta płatnicza – w zależności od dostępności), przelewem na rachunek wskazany przez Fundację albo w klubie, jeżeli Fundacja dopuszcza taką formę.",
-        "Płatności online obsługuje Stripe Payments Europe, Ltd. (Irlandia). Fundacja nie przechowuje danych kart płatniczych.",
+        "Płatności można dokonać: online za pośrednictwem operatora płatności Autopay (BLIK, szybki przelew, karta płatnicza – w zależności od dostępności), przelewem na rachunek wskazany przez Fundację albo w klubie, jeżeli Fundacja dopuszcza taką formę.",
+        "Płatności online obsługuje Autopay S.A. z siedzibą w Sopocie. Fundacja nie przechowuje danych kart płatniczych.",
       ]},
       { h: "Sklep – zamówienia, płatność i odbiór", body: [
         "Sklep jest dostępny dla Rodziców posiadających Konto. Informacje o produktach nie stanowią oferty w rozumieniu Kodeksu cywilnego, lecz zaproszenie do zawarcia umowy.",
-        "Ceny produktów podawane są w złotych polskich i są cenami końcowymi. Rodzic wybiera produkty i rozmiary, a następnie sposób płatności: online (Stripe) lub płatność w klubie przy odbiorze.",
+        "Ceny produktów podawane są w złotych polskich i są cenami końcowymi. Rodzic wybiera produkty i rozmiary, a następnie sposób płatności: online (Autopay) lub płatność w klubie przy odbiorze.",
         "Umowa sprzedaży zostaje zawarta z chwilą złożenia zamówienia, co Serwis potwierdza na ekranie i w zakładce „Moje zamówienia”. Złożenie zamówienia z płatnością online wiąże się z obowiązkiem zapłaty.",
         "Zamówienie z płatnością online, które nie zostanie opłacone w ciągu 1 godziny, zostaje anulowane, a towar wraca do sprzedaży.",
         "Produkty odbiera się osobiście w klubie, po otrzymaniu informacji, że zamówienie jest gotowe do odbioru. Fundacja nie prowadzi wysyłki, chyba że uzgodni to indywidualnie z Rodzicem.",
@@ -130,7 +130,7 @@ function termsEn(c: LegalCtx): { title: string; intro: string; sections: Section
         "Submitting a trial or registration form does not conclude a contract; the Foundation contacts the Parent to confirm the date and group. Trial classes are free where the club says so. The contract for Classes is concluded when the Foundation confirms the Student’s place in a group.",
       ]},
       { h: "Class fees", body: [
-        "Fees follow the price plan assigned to the Student, shown in the Service, the parent panel or the payment request. Prices are in PLN and are final prices. Payment: online via Stripe (BLIK, Przelewy24, card, as available), bank transfer, or at the club if allowed. Online payments are processed by Stripe Payments Europe, Ltd. (Ireland); the Foundation does not store card data.",
+        "Fees follow the price plan assigned to the Student, shown in the Service, the parent panel or the payment request. Prices are in PLN and are final prices. Payment: online via Autopay (BLIK, fast bank transfer, card, as available), bank transfer, or at the club if allowed. Online payments are processed by Autopay S.A., Sopot, Poland; the Foundation does not store card data.",
       ]},
       { h: "Shop – orders, payment and pickup", body: [
         "The shop is available to Parents with an Account. Prices are in PLN and final. The sales contract is concluded when the order is placed. Unpaid online orders are cancelled after 1 hour. Products are collected at the club; there is no shipping unless agreed individually.",

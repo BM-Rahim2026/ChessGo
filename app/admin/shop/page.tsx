@@ -3,7 +3,7 @@ import { requireStaff } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PageHeader, Field, Empty } from "@/components/ui";
 import { money, str, optStr, toCents } from "@/lib/format";
-import { stripeEnabled } from "@/lib/stripe";
+import { onlineProvider } from "@/lib/payments";
 import { getT } from "@/lib/i18n/server";
 
 const CATEGORIES = { tshirt: "T-shirt", chess_set: "Chess set", book: "Book", other: "Other" } as const;
@@ -56,7 +56,7 @@ export default async function ShopAdmin() {
   const items = await db.shopItem.findMany({ where: { clubId }, include: { variants: { orderBy: { label: "asc" } } }, orderBy: [{ active: "desc" }, { name: "asc" }] });
   return (
     <div>
-      <PageHeader title={t("Shop")} sub={`${t("Parents order from their portal.")} ${t("Payment")}: ${stripeEnabled() ? t("Stripe card checkout or pay at club") : t("pay at club (add STRIPE_SECRET_KEY to enable cards)")}.`} />
+      <PageHeader title={t("Shop")} sub={`${t("Parents order from their portal.")} ${t("Payment")}: ${onlineProvider() === "autopay" ? t("Autopay (BLIK, transfer, card) or pay at club") : onlineProvider() === "stripe" ? t("Stripe card checkout or pay at club") : t("pay at club (add Autopay keys to enable online payment)")}.`} />
       {items.length === 0 && <Empty>{t("No items yet.")}</Empty>}
       <div className="grid gap-4 lg:grid-cols-2">
         {items.map((it) => (

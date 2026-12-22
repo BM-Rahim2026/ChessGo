@@ -191,4 +191,9 @@ export const PORTAL: Record<string, string> = {
   "Waiting": "Oczekuje",
   "Declined": "Odrzucone",
   "Cancelled": "Anulowane",
+  "BLIK, bank transfer or card · secure payment by Autopay": "BLIK, szybki przelew lub karta · bezpieczna płatność Autopay",
+  "Online payment is unavailable right now. Please choose pay at club.": "Płatność online jest teraz niedostępna. Wybierz płatność w klubie.",
+  "Pay now online (BLIK, bank transfer, card)": "Zapłać teraz online (BLIK, przelew, karta)",
+  "Thank you! We are waiting for the bank to confirm the payment. Refresh this page in a minute.": "Dziękujemy! Czekamy na potwierdzenie płatności z banku. Odśwież stronę za minutę.",
+  "The payment did not go through. You can try again or cancel the order.": "Płatność nie powiodła się. Możesz spróbować ponownie albo anulować zamówienie.",
 };

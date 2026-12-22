@@ -12,7 +12,7 @@ export function cookies(locale: Locale, c: LegalCtx): { title: string; intro: st
       { h: "Cookies we use", body: [{ list: [
         "cg_session — keeps you signed in; set only after you sign in; HttpOnly; expires after 30 days or when you sign out.",
         "cg_lang — remembers your language choice (Polish/English); 12 months.",
-        "Stripe cookies — set by Stripe on its checkout page (checkout.stripe.com) to process payments securely and prevent fraud; governed by Stripe’s own cookie policy.",
+        "Payment operator cookies — set by Autopay S.A. on its payment page (pay.autopay.eu) to process payments securely and prevent fraud; governed by Autopay’s own cookie policy.",
       ]}] },
       { h: "Managing cookies", body: ["You can delete or block cookies in your browser settings. Blocking the necessary cookies will prevent you from signing in or keeping your language choice."] },
       { h: "Contact", body: [`${O.name}, ${c.email}. More in the Privacy Policy.`] },
@@ -28,7 +28,7 @@ export function cookies(locale: Locale, c: LegalCtx): { title: string; intro: st
       { h: "Jakich plików cookies używamy", body: [{ list: [
         "cg_session – utrzymuje zalogowanie; zapisywany dopiero po zalogowaniu; niedostępny dla skryptów (HttpOnly); wygasa po 30 dniach lub po wylogowaniu.",
         "cg_lang – zapamiętuje wybór języka (polski / angielski); 12 miesięcy.",
-        "Pliki cookies Stripe – zapisywane przez Stripe na stronie płatności (checkout.stripe.com) w celu bezpiecznej realizacji płatności i zapobiegania oszustwom; zasady określa polityka cookies Stripe.",
+        "Pliki cookies operatora płatności – zapisywane przez Autopay S.A. na stronie płatności (pay.autopay.eu) w celu bezpiecznej realizacji płatności i zapobiegania oszustwom; zasady określa polityka cookies Autopay.",
       ]}]},
       { h: "Zarządzanie plikami cookies", body: [
         "Możesz usunąć lub zablokować pliki cookies w ustawieniach swojej przeglądarki. Zablokowanie plików niezbędnych uniemożliwi logowanie oraz zapamiętanie wybranego języka.",

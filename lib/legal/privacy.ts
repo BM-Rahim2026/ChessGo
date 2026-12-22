@@ -16,7 +16,7 @@ export function privacy(locale: Locale, c: LegalCtx): { title: string; intro: st
         `W sprawach dotyczących danych osobowych możesz kontaktować się z nami e-mailem: ${c.email} lub listownie na adres Fundacji.`,
       ]},
       { h: "Jakie dane przetwarzamy", body: [{ list: [
-        "Rodzice / opiekunowie: imię, nazwisko, adres e-mail, numer telefonu, dane Konta, informacje o opłatach, zamówieniach i płatnościach (bez danych kart – obsługuje je Stripe).",
+        "Rodzice / opiekunowie: imię, nazwisko, adres e-mail, numer telefonu, dane Konta, informacje o opłatach, zamówieniach i płatnościach (bez danych kart – obsługuje je operator płatności).",
         "Uczniowie (dzieci): imię, nazwisko, data urodzenia, grupa i plan zajęć, obecności, wyniki zadań szachowych, punkty XP, poziomy, odznaki, wyniki turniejowe, notatki trenera związane z zajęciami; opcjonalnie adres e-mail do Konta Ucznia.",
         "Trenerzy i kadra: imię, nazwisko, adres e-mail, a za zgodą – opis i zdjęcie publikowane na stronie klubu.",
         "Osoby odwiedzające Serwis i wypełniające formularze: dane z formularza zgłoszeniowego oraz dane techniczne (adres IP, informacje o przeglądarce i urządzeniu, logi serwera).",
@@ -38,7 +38,7 @@ export function privacy(locale: Locale, c: LegalCtx): { title: string; intro: st
         { list: [
           "Vercel Inc. (USA) – hosting aplikacji;",
           "Supabase Inc. (USA) – hosting bazy danych;",
-          "Stripe Payments Europe, Ltd. (Irlandia) – obsługa płatności online (BLIK, Przelewy24, karty); w zakresie własnych obowiązków Stripe działa jako odrębny administrator;",
+          "Autopay S.A. z siedzibą w Sopocie – obsługa płatności online (BLIK, przelewy, karty); w zakresie własnych obowiązków Autopay działa jako odrębny administrator;",
           "Resend (Plus Five Five, Inc., USA) – wysyłka wiadomości e-mail z Serwisu (jeżeli jest włączona);",
           "rejestrator domeny oraz podmioty świadczące nam usługi księgowe i prawne;",
           "organy publiczne – wyłącznie gdy wymagają tego przepisy prawa.",
@@ -84,7 +84,7 @@ function privacyEn(c: LegalCtx): { title: string; intro: string; sections: Secti
     sections: [
       { h: "Controller", body: [`The controller is ${O.name}, ${addr}, Poland, KRS ${O.krs}, NIP ${nipFormatted(O.nip)}, REGON ${O.regon}. Contact: ${c.email}.`] },
       { h: "Data we process", body: [{ list: [
-        "Parents/guardians: name, email, phone, account data, fees, orders and payments (no card data — handled by Stripe).",
+        "Parents/guardians: name, email, phone, account data, fees, orders and payments (no card data — handled by the payment operator).",
         "Students (children): name, date of birth, group, attendance, puzzle results, XP, levels, badges, tournament results, coach notes; optionally an email for the student account.",
         "Coaches/staff: name, email and, with consent, a bio and photo on the club page.",
         "Visitors and form users: form data and technical data (IP address, browser/device information, server logs).",
@@ -101,7 +101,7 @@ function privacyEn(c: LegalCtx): { title: string; intro: string; sections: Secti
       ]}]},
       { h: "Recipients", body: [{ list: [
         "Vercel Inc. (USA) — app hosting; Supabase Inc. (USA) — database hosting;",
-        "Stripe Payments Europe, Ltd. (Ireland) — online payments (also an independent controller for its own obligations);",
+        "Autopay S.A., Sopot, Poland — online payments (BLIK, bank transfers, cards; also an independent controller for its own obligations);",
         "Resend (Plus Five Five, Inc., USA) — email delivery (if enabled); domain registrar, accounting and legal advisers; public authorities where required by law.",
       ]}, "We do not sell data or use it for advertising."] },
       { h: "Transfers outside the EEA", body: ["Some providers are based in the USA. Transfers rely on the EU-US Data Privacy Framework (for certified providers) or the European Commission’s standard contractual clauses."] },
