@@ -13,6 +13,7 @@ import { parseSolution, puzzleLines, strictAlternatives, strictSolution } from "
 import { puzzleLabels } from "@/lib/puzzleLabels";
 import { getLocale } from "@/lib/i18n/server";
 import { makeT, sanToLocale } from "@/lib/i18n/core";
+import { PUZZLE_THEMES, guessTheme, isTheme } from "@/lib/puzzleThemes";
 
 export const dynamic = "force-dynamic";
 
@@ -36,9 +37,11 @@ async function savePuzzle(fd: FormData) {
   if (dailyDate && !/^\d{4}-\d{2}-\d{2}$/.test(dailyDate)) redirect(`/admin/puzzles/${id}?err=date`);
   if (dailyDate) await db.puzzle.updateMany({ where: { clubId, dailyDate, NOT: { id } }, data: { dailyDate: null } });
   const rating = Math.min(3000, Math.max(100, Math.round(Number(fd.get("rating")) || p.rating)));
+  const themeIn = str(fd.get("theme"));
+  const theme = isTheme(themeIn) ? themeIn : guessTheme(title, line.join(" "));
   await db.puzzle.update({
     where: { id },
-    data: { title, fen, solution: line.join(" "), altSolutions: alts.value, hint: optStr(fd.get("hint"))?.slice(0, 300) ?? null, rating, dailyDate },
+    data: { title, theme, fen, solution: line.join(" "), altSolutions: alts.value, hint: optStr(fd.get("hint"))?.slice(0, 300) ?? null, rating, dailyDate },
   });
   redirect(`/admin/puzzles/${id}?saved=1`);
 }
@@ -105,6 +108,7 @@ export default async function TestPuzzle({ params, searchParams }: { params: Pro
           <input type="hidden" name="id" value={p.id} />
           <Field label={t("Title")}><input className="input" name="title" required maxLength={120} defaultValue={p.title} /></Field>
           <Field label={t("Rating")}><input className="input" name="rating" type="number" min={100} max={3000} defaultValue={p.rating} /></Field>
+          <Field label={t("Puzzle type")}><select className="input" name="theme" defaultValue={p.theme ?? ""}><option value="">{t("Detect from title (automatic)")}</option>{PUZZLE_THEMES.map(([k, l]) => <option key={k} value={k}>{t(l)}</option>)}</select></Field>
           <Field label="FEN" className="sm:col-span-2"><input className="input font-mono" name="fen" required defaultValue={p.fen} /></Field>
           <Field label={t("Solution (all moves, e.g. Rd8# or Qh5 Nf6 Qxf7#)")}><input className="input" name="solution" required defaultValue={line.map((m) => sanToLocale(m, locale)).join(" ") || p.solution} /></Field>
           <AltSolutionsInput initial={altLines.map((l) => l.map((m) => sanToLocale(m, locale)).join(" "))} labels={{ title: t("Other correct solutions (optional)"), help: t("Each field is one more accepted answer, written like the main solution (Polish or English notation)."), add: t("Add another correct solution"), remove: t("Remove"), item: t("Solution {n}"), placeholder: t("e.g. Hh5+ Kg8 Hh7#") }} />

@@ -265,11 +265,13 @@ model Puzzle {
   hint      String?
   rating    Int      @default(1000)
   dailyDate String? // YYYY-MM-DD when this is the club's daily puzzle
+  theme     String? // puzzle type key (lib/puzzleThemes.ts), e.g. mate1, fork, pin
   createdAt DateTime @default(now())
 
   solves PuzzleSolve[]
 
   @@unique([clubId, dailyDate])
+  @@index([clubId, theme])
 }
 
 model PuzzleSolve {

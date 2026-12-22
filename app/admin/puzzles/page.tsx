@@ -12,6 +12,7 @@ import { ChessBoard } from "@/components/ChessBoard";
 import { str, optStr, dayKey } from "@/lib/format";
 import { solvePuzzle } from "@/lib/gamification";
 import { getT } from "@/lib/i18n/server";
+import { PUZZLE_THEMES, guessTheme, isTheme, themeLabel } from "@/lib/puzzleThemes";
 
 const FEN_RE = /^([pnbrqkPNBRQK1-8]{1,8}\/){7}[pnbrqkPNBRQK1-8]{1,8}( [wb])?/;
 
@@ -30,8 +31,11 @@ async function createPuzzle(fd: FormData) {
   if (!alts.ok) redirect(`/admin/puzzles?err=alt&line=${alts.line}`);
   const dailyDate = optStr(fd.get("dailyDate"));
   if (dailyDate) await db.puzzle.updateMany({ where: { clubId, dailyDate }, data: { dailyDate: null } });
+  const title = str(fd.get("title"));
+  const themeIn = str(fd.get("theme"));
+  const theme = isTheme(themeIn) ? themeIn : guessTheme(title, line.join(" "));
   const p = await db.puzzle.create({
-    data: { clubId, title: str(fd.get("title")), fen, solution: line.join(" "), altSolutions: alts.value, hint: optStr(fd.get("hint")), rating: Number(fd.get("rating")) || 1000, dailyDate },
+    data: { clubId, title, theme, fen, solution: line.join(" "), altSolutions: alts.value, hint: optStr(fd.get("hint")), rating: Number(fd.get("rating")) || 1000, dailyDate },
   });
   redirect(`/admin/puzzles/${p.id}?new=1`);
 }
@@ -69,7 +73,7 @@ async function deletePuzzle(fd: FormData) {
 
 const PAGE_SIZE = 24;
 
-export default async function Puzzles({ searchParams }: { searchParams: Promise<{ err?: string; q?: string; show?: string; page?: string; line?: string }> }) {
+export default async function Puzzles({ searchParams }: { searchParams: Promise<{ err?: string; q?: string; show?: string; page?: string; line?: string; type?: string }> }) {
   const t = await getT();
   const sp = await searchParams;
   const { err } = sp;
@@ -77,13 +81,26 @@ export default async function Puzzles({ searchParams }: { searchParams: Promise<
   const today = dayKey();
   const q = sp.q?.trim() ?? "";
   const show = ["scheduled", "unscheduled", "unsolved", "past"].includes(sp.show ?? "") ? sp.show! : "all";
+  const type = isTheme(sp.type) ? sp.type : "";
+  // Puzzles from before types existed get a type guessed from their title and solution, once.
+  const untyped = await db.puzzle.findMany({ where: { clubId, theme: null }, select: { id: true, title: true, solution: true } });
+  if (untyped.length) {
+    const byTheme = new Map<string, string[]>();
+    for (const u of untyped) { const k = guessTheme(u.title, u.solution); byTheme.set(k, [...(byTheme.get(k) ?? []), u.id]); }
+    await db.$transaction([...byTheme].map(([theme, ids]) => db.puzzle.updateMany({ where: { id: { in: ids }, clubId }, data: { theme } })));
+  }
   // All puzzles are kept; the list is split into pages and can be searched and filtered.
   const where: Prisma.PuzzleWhereInput = {
     clubId,
+    ...(type ? { theme: type } : {}),
     ...(q ? { OR: [{ title: { contains: q, mode: "insensitive" } }, { hint: { contains: q, mode: "insensitive" } }] } : {}),
     ...(show === "scheduled" ? { dailyDate: { gte: today } } : show === "past" ? { dailyDate: { lt: today } } : show === "unscheduled" ? { dailyDate: null } : show === "unsolved" ? { solves: { none: {} } } : {}),
   };
-  const [total, allCount] = await Promise.all([db.puzzle.count({ where }), db.puzzle.count({ where: { clubId } })]);
+  const [total, allCount, themeCounts] = await Promise.all([
+    db.puzzle.count({ where }), db.puzzle.count({ where: { clubId } }),
+    db.puzzle.groupBy({ by: ["theme"], where: { clubId }, _count: { _all: true } }),
+  ]);
+  const countOf = (k: string) => themeCounts.find((c) => c.theme === k)?._count._all ?? 0;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const page = Math.min(pages, Math.max(1, Number(sp.page) || 1));
   const [puzzles, students, upcoming] = await Promise.all([
@@ -96,7 +113,7 @@ export default async function Puzzles({ searchParams }: { searchParams: Promise<
   ]);
   const qs = (o: Record<string, string | number | undefined>) => {
     const u = new URLSearchParams();
-    const all = { q: q || undefined, show: show !== "all" ? show : undefined, page: undefined as number | undefined, ...o };
+    const all = { q: q || undefined, show: show !== "all" ? show : undefined, type: type || undefined, page: undefined as number | undefined, ...o };
     for (const [k, v] of Object.entries(all)) if (v !== undefined && v !== "") u.set(k, String(v));
     const str = u.toString();
     return `/admin/puzzles${str ? `?${str}` : ""}`;
@@ -124,8 +141,9 @@ export default async function Puzzles({ searchParams }: { searchParams: Promise<
         )}
       </div>
       <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
-        <h2 className="h2">{t("All puzzles")} <span className="text-base font-normal text-ink-soft">({show === "all" && !q ? allCount : t("{n} of {m}", { n: total, m: allCount })})</span></h2>
+        <h2 className="h2">{t("All puzzles")} <span className="text-base font-normal text-ink-soft">({show === "all" && !q && !type ? allCount : t("{n} of {m}", { n: total, m: allCount })})</span></h2>
         <form className="flex flex-wrap gap-2">
+          {type && <input type="hidden" name="type" value={type} />}
           <input className="input w-48" name="q" defaultValue={q} placeholder={t("Search title or hint")} />
           <select className="input w-auto" name="show" defaultValue={show}>
             <option value="all">{t("All")}</option>
@@ -135,8 +153,15 @@ export default async function Puzzles({ searchParams }: { searchParams: Promise<
             <option value="unsolved">{t("Not solved by anyone yet")}</option>
           </select>
           <button className="btn-secondary">{t("Filter")}</button>
-          {(q || show !== "all") && <a href="/admin/puzzles" className="btn-secondary">{t("Clear")}</a>}
+          {(q || show !== "all" || type) && <a href="/admin/puzzles" className="btn-secondary">{t("Clear")}</a>}
         </form>
+      </div>
+      <div className="mb-3 flex flex-wrap items-center gap-2" aria-label={t("Puzzle type")}>
+        <span className="text-sm font-semibold text-forest">{t("Type")}:</span>
+        <a href={qs({ type: "" })} className={`pill ${!type ? "pill-green font-bold ring-2 ring-current" : "opacity-70"}`}>{t("All")} ({allCount})</a>
+        {PUZZLE_THEMES.filter(([k]) => countOf(k) > 0 || k === type).map(([k, l]) => (
+          <a key={k} href={qs({ type: k })} className={`pill ${type === k ? "pill-green font-bold ring-2 ring-current" : "opacity-70"}`}>{t(l)} ({countOf(k)})</a>
+        ))}
       </div>
       {pages > 1 && <p className="muted text-sm">{t("Page {p} of {n}", { p: page, n: pages })} · {t("{n} per page", { n: PAGE_SIZE })}</p>}
       <Pager />
@@ -147,7 +172,7 @@ export default async function Puzzles({ searchParams }: { searchParams: Promise<
             <div className="flex flex-wrap gap-4">
               <ChessBoard fen={p.fen} size={176} />
               <div className="min-w-[14rem] flex-1 space-y-2 text-sm">
-                <div className="flex flex-wrap items-center justify-between gap-2"><span className="font-semibold">{p.title}</span><span className="flex gap-1"><Link href={`/admin/puzzles/${p.id}`} className="btn btn-sm">▶ {t("Test")}</Link><Link href={`/admin/puzzles/${p.id}#edit`} className="btn-secondary btn-sm">✎ {t("Edit")}</Link></span></div>
+                <div className="flex flex-wrap items-center justify-between gap-2"><span className="font-semibold">{p.title} <a href={qs({ type: p.theme ?? "other" })} className="pill pill-blue ml-1 align-middle text-xs font-normal">{t(themeLabel(p.theme))}</a></span><span className="flex gap-1"><Link href={`/admin/puzzles/${p.id}`} className="btn btn-sm">▶ {t("Test")}</Link><Link href={`/admin/puzzles/${p.id}#edit`} className="btn-secondary btn-sm">✎ {t("Edit")}</Link></span></div>
                 <div className="muted">{t("Rating")} {p.rating} · {t("solved by {n}", { n: p._count.solves })}</div>
                 <div>{t("Solution")}: <code>{p.solution}</code>{p.altSolutions && <span className="ml-1 pill">+{p.altSolutions.split("\n").length} {t("alternative")}</span>}</div>
                 <form action={setDaily} className="flex flex-wrap gap-1">
@@ -177,6 +202,7 @@ export default async function Puzzles({ searchParams }: { searchParams: Promise<
         <form action={createPuzzle} className="grid-form">
           <Field label={t("Title")}><input className="input" name="title" required placeholder={t("Mate in 1")} /></Field>
           <Field label={t("Rating")}><input className="input" name="rating" type="number" defaultValue={1000} /></Field>
+          <Field label={t("Puzzle type")}><select className="input" name="theme" defaultValue=""><option value="">{t("Detect from title (automatic)")}</option>{PUZZLE_THEMES.map(([k, l]) => <option key={k} value={k}>{t(l)}</option>)}</select></Field>
           <Field label="FEN" className="sm:col-span-2"><input className="input font-mono" name="fen" required placeholder="6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1" /></Field>
           <Field label={t("Solution (all moves, e.g. Rd8# or Qh5 Nf6 Qxf7#)")}><input className="input" name="solution" required /></Field>
           <AltSolutionsInput initial={[]} labels={{ title: t("Other correct solutions (optional)"), help: t("Each field is one more accepted answer, written like the main solution (Polish or English notation)."), add: t("Add another correct solution"), remove: t("Remove"), item: t("Solution {n}"), placeholder: t("e.g. Hh5+ Kg8 Hh7#") }} />

@@ -7,6 +7,7 @@ import { setXp } from "../gamification";
 import { playMoves } from "./chess";
 import { strictAlternatives } from "../puzzleplay";
 import { LICHESS_DIFFICULTY, LICHESS_THEMES, fetchLichessPuzzle, type ImportedPuzzle } from "./lichess";
+import { guessTheme } from "@/lib/puzzleThemes";
 
 /**
  * Tools the admin assistant can use. Every tool is scoped to the admin's own club.
@@ -451,7 +452,7 @@ export async function runTool(ctx: Ctx, name: string, input: Input): Promise<{ r
       if (!alts.ok) throw new ToolError(`Puzzle not created: alternative ${alts.line} is not a legal line (check moves and #/+ marks).`);
       if (dailyDate) await db.puzzle.updateMany({ where: { clubId, dailyDate }, data: { dailyDate: null } });
       const p = await db.puzzle.create({
-        data: { clubId, title, fen: new Chess(fen).fen(), solution: r.played.join(" "), altSolutions: alts.value, hint: s(input, "hint", 300) ?? null, rating: Math.round(rating), dailyDate: dailyDate ?? null },
+        data: { clubId, title, theme: guessTheme(title, r.played.join(" ")), fen: new Chess(fen).fen(), solution: r.played.join(" "), altSolutions: alts.value, hint: s(input, "hint", 300) ?? null, rating: Math.round(rating), dailyDate: dailyDate ?? null },
       });
       return {
         result: { created: true, id: p.id, solution: p.solution, endsInCheckmate: r.chess.isCheckmate(), dailyDate: p.dailyDate, testPage: `/admin/puzzles/${p.id}` },
