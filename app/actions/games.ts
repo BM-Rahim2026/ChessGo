@@ -6,6 +6,7 @@ import { portalContext } from "@/lib/portal";
 import { currentUser, requireStaff } from "@/lib/auth";
 import { AI_LEVELS, type AiLevel } from "@/lib/games/engine";
 import { MAX_OPEN_GAMES, colorOf, finish, meId, mineWhere, playMove, startAiGame, view, withPlayers, type GameView, type Me, type MoveError } from "@/lib/games/service";
+import { notifyUser } from "@/lib/notify";
 
 async function me() {
   const { student, club } = await portalContext();
@@ -45,7 +46,17 @@ export async function challenge(fd: FormData) {
   await db.game.create({
     data: { clubId, mode: "pvp", createdById: student.id, status: "pending", ...(c === "w" ? { whiteId: student.id, blackId: opp.id } : { whiteId: opp.id, blackId: student.id }) },
   });
+  await notifyUser(clubId, opp.userId, { kind: "game", title: `${student.firstName} ${student.lastName.charAt(0)}. wyzywa Cię na partię!`, body: "Przyjmij lub odrzuć wyzwanie w zakładce Graj.", href: "/portal/play" });
   redirect("/portal/play?sent=1");
+}
+
+/** Tell whoever sent a challenge (a student or a coach) how it was answered. */
+async function notifyCreator(g: { clubId: string; createdById: string | null; id: string }, title: string, gameId: string | null) {
+  if (!g.createdById) return;
+  const st = await db.student.findUnique({ where: { id: g.createdById }, select: { userId: true } });
+  const userId = st ? st.userId : g.createdById; // createdById is a student id, or a staff user id
+  const href = gameId ? (st ? `/portal/play/${gameId}` : `/admin/games/${gameId}`) : st ? "/portal/play" : "/admin/games/play";
+  await notifyUser(g.clubId, userId, { kind: "game", title, href });
 }
 
 /** Accept or decline a challenge, or cancel one you sent. */
@@ -55,9 +66,12 @@ export async function answer(fd: FormData) {
   if (!g) redirect("/portal/play");
   const op = String(fd.get("op"));
   if (op === "cancel" && g.createdById === student.id) await db.game.update({ where: { id: g.id }, data: { status: "cancelled" } });
-  else if (op === "decline" && g.createdById !== student.id) await db.game.update({ where: { id: g.id }, data: { status: "declined" } });
-  else if (op === "accept" && g.createdById !== student.id) {
+  else if (op === "decline" && g.createdById !== student.id) {
+    await db.game.update({ where: { id: g.id }, data: { status: "declined" } });
+    await notifyCreator(g, `${student.firstName} ${student.lastName.charAt(0)}. odrzucił(a) wyzwanie.`, null);
+  } else if (op === "accept" && g.createdById !== student.id) {
     await db.game.update({ where: { id: g.id }, data: { status: "active" } });
+    await notifyCreator(g, `${student.firstName} ${student.lastName.charAt(0)}. przyjął(ęła) wyzwanie — graj!`, g.id);
     redirect(`/portal/play/${g.id}`);
   }
   revalidatePath("/portal/play");
@@ -125,6 +139,7 @@ export async function staffChallenge(fd: FormData) {
   await db.game.create({
     data: { clubId, mode: "pvp", createdById: user.id, status: "pending", ...(c === "w" ? { whiteUserId: user.id, blackId: opp.id } : { whiteId: opp.id, blackUserId: user.id }) },
   });
+  await notifyUser(clubId, opp.userId, { kind: "game", title: `Trener ${user.name} wyzywa Cię na partię!`, body: "Przyjmij lub odrzuć wyzwanie w zakładce Graj.", href: "/portal/play" });
   redirect(`${STAFF_BASE}?sent=1`);
 }
 
@@ -134,6 +149,9 @@ export async function staffPair(fd: FormData) {
   const [a, b] = await Promise.all([activeStudent(clubId, fd.get("whiteId")), activeStudent(clubId, fd.get("blackId"))]);
   if (!a?.userId || !b?.userId || a.id === b.id) redirect(`${STAFF_BASE}?err=pair`);
   const g = await db.game.create({ data: { clubId, mode: "pvp", createdById: user.id, status: "active", whiteId: a.id, blackId: b.id } });
+  for (const [me, opp] of [[a, b], [b, a]] as const) {
+    await notifyUser(clubId, me.userId, { kind: "game", title: `Nowa partia od trenera: grasz z ${opp.firstName} ${opp.lastName.charAt(0)}.`, body: me.id === a.id ? "Grasz białymi — Twój ruch." : "Grasz czarnymi.", href: `/portal/play/${g.id}` });
+  }
   redirect(`/admin/games/${g.id}`);
 }
 

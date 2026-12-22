@@ -19,6 +19,7 @@ export const XP = {
 
 export { DEFAULT_BADGES } from "./badges";
 import { DEFAULT_BADGES } from "./badges";
+import { notifyStudent, notifyParents } from "./notify";
 
 export async function ensureDefaultBadges(clubId: string) {
   for (const b of DEFAULT_BADGES) {
@@ -80,7 +81,10 @@ export async function evaluateBadges(studentId: string) {
   const m = await studentMetrics(studentId);
   const earned = pending.filter((b) => m[b.metric as BadgeMetric] >= (b.threshold ?? Infinity));
   for (const b of earned) {
-    await db.studentBadge.create({ data: { studentId, badgeId: b.id } }).catch(() => {});
+    const ok = await db.studentBadge.create({ data: { studentId, badgeId: b.id } }).then(() => true).catch(() => false);
+    if (!ok) continue;
+    await notifyStudent(studentId, { kind: "badge", title: `Nowa odznaka: ${b.icon} ${b.name}`, body: b.description, href: "/portal" });
+    await notifyParents(studentId, { kind: "badge", title: `${s.firstName} zdobył(a) odznakę: ${b.icon} ${b.name}`, body: b.description, href: "/portal" });
   }
   return earned;
 }

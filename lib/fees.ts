@@ -4,6 +4,7 @@ import { db } from "./db";
 import { appUrl, sendEmail } from "./email";
 import { getStripe } from "./stripe";
 import { makeT, DEFAULT_LOCALE } from "./i18n/core";
+import { notifyParents } from "./notify";
 
 export const INTERVALS = ["month", "semester", "year", "once"] as const;
 export type Interval = (typeof INTERVALS)[number];
@@ -22,6 +23,7 @@ async function createFee(d: { clubId: string; studentId: string; period: string;
   const exists = await db.feeInvoice.findUnique({ where: { dedupeKey } });
   if (exists) return false;
   await db.feeInvoice.create({ data: { ...d, dedupeKey, payToken: newPayToken() } });
+  await notifyParents(d.studentId, { kind: "fee", title: `Nowa opłata: ${d.title ?? d.period}`, body: `${(d.amountCts / 100).toFixed(2)} · termin ${d.dueDate.toISOString().slice(0, 10)}`, href: "/portal" });
   return true;
 }
 

@@ -2,6 +2,7 @@ import { Shell } from "@/components/Shell";
 import { portalContext } from "@/lib/portal";
 import { getT } from "@/lib/i18n/server";
 import { db } from "@/lib/db";
+import { unreadCount } from "@/lib/notify";
 
 /** Games that need the student: their turn, or a challenge waiting for an answer. */
 async function playBadge(studentId: string) {
@@ -15,7 +16,7 @@ async function playBadge(studentId: string) {
 export default async function PortalLayout({ children }: { children: React.ReactNode }) {
   const { user, club, student } = await portalContext();
   const t = await getT();
-  const waiting = student ? await playBadge(student.id) : 0;
+  const [waiting, unreadNotes] = await Promise.all([student ? playBadge(student.id) : 0, unreadCount(user.id)]);
   const nav = user.role === "student"
     ? [
         { href: "/portal", label: t("My progress"), icon: "★" },
@@ -24,5 +25,5 @@ export default async function PortalLayout({ children }: { children: React.React
         { href: "/nauka", label: t("Learn to play"), icon: "🎓" },
       ]
     : [{ href: "/portal", label: t("My children"), icon: "☺" }, { href: "/portal/shop", label: t("Club shop"), icon: "🛍" }, { href: "/portal/orders", label: t("My orders"), icon: "📦" }];
-  return <Shell title={club.name} sub={user.role === "student" ? t("Student") : t("Parent")} nav={nav} userName={user.name}>{children}</Shell>;
+  return <Shell title={club.name} sub={user.role === "student" ? t("Student") : t("Parent")} nav={nav} userName={user.name} notifications={{ href: "/portal/notifications", count: unreadNotes }}>{children}</Shell>;
 }

@@ -1,6 +1,7 @@
 import "server-only";
 import { db } from "./db";
 import { getStripe } from "./stripe";
+import { notifyAdmins } from "./notify";
 
 export type CartLine = { variantId: string; qty: number };
 
@@ -24,7 +25,10 @@ export async function placeOrder(clubId: string, parentId: string, lines: CartLi
       total += v.item.priceCts * l.qty;
       data.push({ variantId: v.id, name: `${v.item.name} (${v.label})`, qty: l.qty, unitCts: v.item.priceCts });
     }
-    return tx.order.create({ data: { clubId, parentId, totalCts: total, paymentMethod, note: note ?? null, lines: { create: data } }, include: { lines: true } });
+    return tx.order.create({ data: { clubId, parentId, totalCts: total, paymentMethod, note: note ?? null, lines: { create: data } }, include: { lines: true, parent: true, club: true } });
+  }).then(async (o) => {
+    if (paymentMethod === "at_club") await notifyAdmins(clubId, { kind: "order", title: `Nowe zamówienie (płatność w klubie): ${o.parent.firstName} ${o.parent.lastName}`, body: `${(o.totalCts / 100).toFixed(2)} ${o.club.currency.toUpperCase()} · ${o.lines.map((l) => `${l.qty}× ${l.name}`).join(", ")}`, href: "/admin/orders" });
+    return o;
   });
 }
 
@@ -63,14 +67,22 @@ export async function syncCheckout(sessionId: string) {
   // Club fee payments (payment links) carry feeId instead of orderId.
   if (s.metadata?.feeId) {
     if (s.payment_status === "paid") {
-      await db.feeInvoice.updateMany({ where: { id: s.metadata.feeId, paidAt: null }, data: { paidAt: new Date(), method: "stripe" } });
+      const r = await db.feeInvoice.updateMany({ where: { id: s.metadata.feeId, paidAt: null }, data: { paidAt: new Date(), method: "stripe" } });
+      if (r.count) {
+        const f = await db.feeInvoice.findUnique({ where: { id: s.metadata.feeId }, include: { student: true, club: true } });
+        if (f) await notifyAdmins(f.clubId, { kind: "payment", title: `Opłacono online: ${f.student.firstName} ${f.student.lastName}`, body: `${(f.amountCts / 100).toFixed(2)} ${f.club.currency.toUpperCase()} · ${f.title ?? f.period}`, href: "/admin/payments" });
+      }
     }
     return s.metadata.feeId;
   }
   const orderId = s.metadata?.orderId;
   if (!orderId) return null;
   if (s.payment_status === "paid") {
-    await db.order.updateMany({ where: { id: orderId, paymentStatus: "unpaid" }, data: { paymentStatus: "paid", paidAt: new Date() } });
+    const r = await db.order.updateMany({ where: { id: orderId, paymentStatus: "unpaid" }, data: { paymentStatus: "paid", paidAt: new Date() } });
+    if (r.count) {
+      const o = await db.order.findUnique({ where: { id: orderId }, include: { parent: true, club: true } });
+      if (o) await notifyAdmins(o.clubId, { kind: "order", title: `Zamówienie opłacone: ${o.parent.firstName} ${o.parent.lastName}`, body: `${(o.totalCts / 100).toFixed(2)} ${o.club.currency.toUpperCase()}`, href: "/admin/orders" });
+    }
   } else if (s.status === "expired") {
     const o = await db.order.findUnique({ where: { id: orderId } });
     if (o && o.paymentStatus === "unpaid" && o.paymentMethod === "stripe") await cancelOrder(orderId);

@@ -4,11 +4,16 @@ import { appUrl } from "./appUrl";
 import { sendEmail } from "./email";
 import { mailMember } from "./mail";
 import { createLogin, setupLink } from "./people";
+import { notifyAdmins, notifyUser } from "./notify";
 
 type Sub = { id: string; clubId: string; parentFirst: string; parentLast: string; parentEmail: string | null; parentPhone: string | null; childFirst: string; childLast: string; kind: string; groupId: string | null; message: string | null };
 
 /** Email the club that a new submission needs its attention. Polish, like the rest of the club mail. */
 export async function notifyClub(sub: Sub, confirmed = false) {
+  const kid = `${sub.childFirst} ${sub.childLast}`;
+  await notifyAdmins(sub.clubId, confirmed
+    ? { kind: "approve", title: `Konto rodzica do zatwierdzenia: ${kid}`, body: `${sub.parentFirst} ${sub.parentLast} potwierdził(a) e-mail. Zatwierdź zapis w Zgłoszeniach.`, href: "/admin/inbox" }
+    : { kind: "registration", title: `${sub.kind === "trial" ? "Nowe zgłoszenie na zajęcia próbne" : "Nowy zapis"}: ${kid}`, body: `${sub.parentFirst} ${sub.parentLast} · ${[sub.parentPhone, sub.parentEmail].filter(Boolean).join(", ")}`, href: "/admin/inbox" });
   const club = await db.club.findUnique({ where: { id: sub.clubId } });
   if (!club?.email) return;
   const group = sub.groupId ? await db.group.findUnique({ where: { id: sub.groupId } }) : null;
@@ -37,6 +42,7 @@ export async function startParentAccount(sub: Sub, lang: "pl" | "en"): Promise<b
     user = r.user;
   }
   await db.formSubmission.update({ where: { id: sub.id }, data: { userId: user.id } });
+  await notifyAdmins(sub.clubId, { kind: "registration", title: `Nowy zapis: ${sub.childFirst} ${sub.childLast}`, body: `${sub.parentFirst} ${sub.parentLast} — czeka na potwierdzenie e-maila przez rodzica.`, href: "/admin/inbox" });
   const club = await db.club.findUniqueOrThrow({ where: { id: sub.clubId } });
   const link = await setupLink(user.id);
   const child = `${sub.childFirst} ${sub.childLast}`;
@@ -67,7 +73,10 @@ export async function approveParentAccount(submissionUserId: string, parentId: s
   const parent = await db.parent.findUnique({ where: { id: parentId } });
   if (parent && !parent.userId && !user.parent) await db.parent.update({ where: { id: parent.id }, data: { userId: user.id } });
   const wasPending = !user.approved;
-  if (wasPending) await db.user.update({ where: { id: user.id }, data: { approved: true } });
+  if (wasPending) {
+    await db.user.update({ where: { id: user.id }, data: { approved: true } });
+    if (user.clubId) await notifyUser(user.clubId, user.id, { kind: "account", title: "Witamy! Twoje konto rodzica jest aktywne.", body: "Tutaj zobaczysz postępy dziecka, frekwencję i płatności.", href: "/portal" });
+  }
   if (!wasPending || !user.email || !user.club) return { ok: true };
   // Not confirmed yet? Include a fresh link so they can still set the password.
   const confirmed = await db.formSubmission.count({ where: { userId: user.id, emailConfirmedAt: { not: null } } });

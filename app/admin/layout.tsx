@@ -4,6 +4,7 @@ import { trialDaysLeft } from "@/lib/billing";
 import { getT } from "@/lib/i18n/server";
 import { db } from "@/lib/db";
 import { Assistant } from "@/components/Assistant";
+import { unreadCount } from "@/lib/notify";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const { user, club } = await requireStaff();
@@ -12,6 +13,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const unreadMail = isAdmin
     ? await db.mailMessage.count({ where: { clubId: club.id, direction: "in", archived: false, readAt: null } }).catch(() => 0)
     : 0;
+  const unreadNotes = await unreadCount(user.id);
   const nav: NavItem[] = [
     { href: "/admin", label: t("Dashboard"), icon: "▦" },
     { href: "/admin/groups", label: t("Groups & schedule"), icon: "◫" },
@@ -40,7 +42,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   ];
   const days = trialDaysLeft(club.trialEndsAt);
   return (
-    <Shell title={club.name} sub={isAdmin ? t("Club admin") : t("Coach")} nav={nav} userName={user.name}>
+    <Shell title={club.name} sub={isAdmin ? t("Club admin") : t("Coach")} nav={nav} userName={user.name} notifications={{ href: "/admin/notifications", count: unreadNotes }}>
       {isAdmin && club.billingStatus === "trial" && (
         <div className="mb-4 rounded-control bg-sky-50 px-4 py-2 text-sm text-sky-900">
           {t("Free trial: {n} days left.", { n: days })}

@@ -1,13 +1,15 @@
 import Link from "next/link";
 import { Logo } from "./Brand";
 import { LanguageSwitch } from "./LanguageSwitch";
+import { Bell } from "./Bell";
 import { getLocale } from "@/lib/i18n/server";
 import { makeT } from "@/lib/i18n/core";
 
 export type NavItem = { href: string; label: string; icon?: string };
 
-export async function Shell({ title, sub, nav, userName, children }: {
+export async function Shell({ title, sub, nav, userName, children, notifications }: {
   title: string; sub?: string; nav: NavItem[]; userName: string; children: React.ReactNode;
+  notifications?: { href: string; count: number };
 }) {
   const locale = await getLocale();
   const t = makeT(locale);
@@ -18,9 +20,12 @@ export async function Shell({ title, sub, nav, userName, children }: {
           <Link href="/" aria-label={t("ChessGo home")}><Logo width={180} /></Link>
           <LanguageSwitch locale={locale} className="mt-3 md:hidden" />
         </div>
-        <div className="px-6 pb-3">
-          <div className="truncate font-display font-semibold text-forest">{title}</div>
-          {sub && <div className="truncate text-sm text-ink-soft">{sub}</div>}
+        <div className="flex items-center justify-between gap-2 px-6 pb-3">
+          <div className="min-w-0">
+            <div className="truncate font-display font-semibold text-forest">{title}</div>
+            {sub && <div className="truncate text-sm text-ink-soft">{sub}</div>}
+          </div>
+          {notifications && <Bell href={notifications.href} initial={notifications.count} label={t("Notifications")} labelNew={t("Notifications ({n} new)", { n: "{n}" })} />}
         </div>
         <nav className="flex gap-1 overflow-x-auto px-2 pb-2 md:flex-col md:overflow-visible">
           {nav.map((n) => (

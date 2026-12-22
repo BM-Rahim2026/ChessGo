@@ -80,6 +80,7 @@ model User {
   awardedXp     XpEvent[]            @relation("XpAwardedBy")
   playWhite     Game[]               @relation("GameWhiteUser")
   playBlack     Game[]               @relation("GameBlackUser")
+  notifications Notification[]
 }
 
 model PasswordResetToken {
@@ -637,4 +638,20 @@ model Game {
   @@index([blackId, status])
   @@index([whiteUserId, status])
   @@index([blackUserId, status])
+}
+
+/// In-app notification for one user (bell in the panel header).
+model Notification {
+  id        String    @id @default(cuid())
+  clubId    String
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      String // registration | approve | payment | order | game | badge | fee | account
+  title     String
+  body      String?
+  href      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, readAt, createdAt])
 }
