@@ -110,4 +110,10 @@ export const COMMON: Record<string, string> = {
   "No notifications yet.": "Na razie brak powiadomień.",
   "New": "Nowe",
   "Notifications ({n} new)": "Powiadomienia (nowe: {n})",
+  "Email notifications": "Powiadomienia e-mail",
+  "On: notifications are also sent to {email}.": "Włączone: powiadomienia przychodzą też na {email}.",
+  "Off: you only see notifications under the bell in the panel.": "Wyłączone: powiadomienia widzisz tylko pod dzwonkiem w panelu.",
+  "Turn off email notifications": "Wyłącz powiadomienia e-mail",
+  "Turn on email notifications": "Włącz powiadomienia e-mail",
+  "Your account has no email address, so notifications are only shown under the bell.": "Twoje konto nie ma adresu e-mail, więc powiadomienia są widoczne tylko pod dzwonkiem.",
 };

@@ -1,5 +1,11 @@
 import "server-only";
 import { db } from "./db";
+import { sendEmailFull } from "./email";
+import { appUrl } from "./appUrl";
+import { senderFor } from "./mail";
+
+// These events already send their own email (to the club address or to the parent), so no second one.
+const EMAILED_ELSEWHERE = new Set(["registration", "approve", "account"]);
 
 export type Note = { kind: string; title: string; body?: string | null; href?: string | null };
 
@@ -13,6 +19,27 @@ async function toUsers(clubId: string, userIds: (string | null | undefined)[], n
   await db.notification.createMany({
     data: ids.map((userId) => ({ clubId, userId, kind: n.kind, title: n.title.slice(0, 200), body: n.body?.slice(0, 500) ?? null, href: n.href ?? null })),
   }).catch((e) => console.error("[notify]", e));
+  if (!EMAILED_ELSEWHERE.has(n.kind)) await emailUsers(clubId, ids, n).catch((e) => console.error("[notify:email]", e));
+}
+
+/** The same notification by email, for users who have an address and did not turn emails off. */
+async function emailUsers(clubId: string, ids: string[], n: Note) {
+  const [users, club] = await Promise.all([
+    db.user.findMany({ where: { id: { in: ids }, email: { not: null }, emailNotifications: true, approved: true } }),
+    db.club.findUnique({ where: { id: clubId }, select: { name: true } }),
+  ]);
+  if (!users.length || !club) return;
+  const base = appUrl();
+  const from = senderFor(club.name, process.env.MAIL_INBOX?.trim() || null);
+  await Promise.allSettled(users.map((u) => sendEmailFull({
+    to: u.email!, from, replyTo: process.env.MAIL_INBOX || null,
+    subject: `${club.name}: ${n.title}`,
+    text:
+      `Dzień dobry ${u.name},\n\n${n.title}\n${n.body ? n.body + "\n" : ""}\n` +
+      (n.href ? `Zobacz: ${base}${n.href}\n\n` : "") +
+      `Wszystkie powiadomienia: ${base}${u.role === "club_admin" || u.role === "coach" ? "/admin" : "/portal"}/notifications\n\n` +
+      `Pozdrawiamy,\n${club.name}\n\n---\nNie chcesz powiadomień e-mail? Wyłącz je tutaj: ${base}/account\n`,
+  })));
 }
 
 export const notifyUser = (clubId: string, userId: string | null | undefined, n: Note) => toUsers(clubId, [userId], n);

@@ -69,6 +69,7 @@ model User {
   bio                String?
   photoUrl           String?
   mustChangePassword Boolean  @default(false)
+  emailNotifications Boolean  @default(true) // also send notifications by email
   approved           Boolean  @default(true) // false: parent who signed up online and waits for the club to approve
   createdAt          DateTime @default(now())
 

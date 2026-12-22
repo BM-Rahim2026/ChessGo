@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import { currentUser, verifyPassword, setPassword, currentSessionId, homeFor, MIN_PASSWORD } from "@/lib/auth";
+import { db } from "@/lib/db";
 import { ActionForm, type ActionResult } from "@/components/ActionForm";
 import { getT } from "@/lib/i18n/server";
 
@@ -16,6 +18,14 @@ async function change(_p: ActionResult, fd: FormData): Promise<ActionResult> {
   if (next === current) return { ok: false, message: t("Choose a password different from the current one.") };
   await setPassword(u.id, next, await currentSessionId());
   redirect(homeFor(u.role));
+}
+
+async function setEmailNotes(fd: FormData) {
+  "use server";
+  const u = await currentUser();
+  if (!u) redirect("/login");
+  await db.user.update({ where: { id: u.id }, data: { emailNotifications: fd.get("on") === "1" } });
+  revalidatePath("/account");
 }
 
 export default async function Account({ searchParams }: { searchParams: Promise<{ first?: string }> }) {
@@ -34,6 +44,20 @@ export default async function Account({ searchParams }: { searchParams: Promise<
         <label className="block"><span className="label">{t("Repeat new password")}</span><input className="input" type="password" name="again" required minLength={MIN_PASSWORD} autoComplete="new-password" /></label>
         <button className="btn btn-lg w-full">{t("Save password")}</button>
       </ActionForm>
+      {!first && (
+        <div className="card mt-6 space-y-2">
+          <h2 className="h2">{t("Email notifications")}</h2>
+          {u.email ? (
+            <>
+              <p className="muted text-sm">{u.emailNotifications ? t("On: notifications are also sent to {email}.", { email: u.email }) : t("Off: you only see notifications under the bell in the panel.")}</p>
+              <form action={setEmailNotes}>
+                <input type="hidden" name="on" value={u.emailNotifications ? "0" : "1"} />
+                <button className="btn-secondary">{u.emailNotifications ? t("Turn off email notifications") : t("Turn on email notifications")}</button>
+              </form>
+            </>
+          ) : <p className="muted text-sm">{t("Your account has no email address, so notifications are only shown under the bell.")}</p>}
+        </div>
+      )}
       <form action="/logout" method="post" className="mt-4 text-center"><button className="muted underline">{t("Sign out")}</button></form>
     </main>
   );
