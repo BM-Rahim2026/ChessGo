@@ -19,9 +19,11 @@ export async function convertSubmission(clubId: string, submissionId: string, gr
   const dup = await db.student.findFirst({
     where: { clubId, firstName: sub.childFirst, lastName: sub.childLast, parents: { some: { parentId: parent.id } } },
   });
+  // Signed up through a school's link (CRM): remember the school.
+  const school = sub.schoolLeadId ? (await db.schoolLead.findFirst({ where: { id: sub.schoolLeadId, clubId }, select: { schoolName: true } }))?.schoolName ?? null : null;
   const student = dup ?? (await db.student.create({
     data: {
-      clubId, firstName: sub.childFirst, lastName: sub.childLast, birthDate: sub.childBirth, groupId: group?.id ?? null,
+      clubId, firstName: sub.childFirst, lastName: sub.childLast, birthDate: sub.childBirth, groupId: group?.id ?? null, school,
       notes: [sub.kind === "trial" ? "From trial lesson request" : "From online registration", sub.message].filter(Boolean).join(" — "),
     },
   }));

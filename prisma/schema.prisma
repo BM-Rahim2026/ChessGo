@@ -144,6 +144,7 @@ model Student {
   joinedAt  DateTime  @default(now())
   leftAt    DateTime?
   notes     String?
+  school    String? // school the child attends
   planId    String?
   plan      Plan?     @relation(fields: [planId], references: [id], onDelete: SetNull)
 

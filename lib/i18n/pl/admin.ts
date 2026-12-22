@@ -698,4 +698,10 @@ export const ADMIN: Record<string, string> = {
   "The current password keeps working until a new one is set.": "Obecne hasło działa, dopóki nie zostanie ustawione nowe.",
   "The email to {email} could not be sent ({error}).": "Nie udało się wysłać e-maila na {email} ({error}).",
   "{email} added.": "Dodano {email}.",
+  "School": "Szkoła",
+  "Choose from the list or type a name": "Wybierz z listy lub wpisz nazwę",
+  "Parent details are incomplete: give the parent's first name, last name and phone number, or leave all parent fields empty (email is optional, but must be valid if given).": "Dane rodzica są niepełne: podaj imię, nazwisko i telefon rodzica albo zostaw wszystkie pola rodzica puste (e-mail jest opcjonalny, ale musi być poprawny).",
+  "Parent (optional — you can add it later on the student's page). If you fill it in: first name, last name and phone are needed.": "Rodzic (opcjonalnie — można dodać później na stronie ucznia). Jeśli wypełniasz: potrzebne są imię, nazwisko i telefon.",
+  "All schools": "Wszystkie szkoły",
+  "No school given": "Bez szkoły",
 };
