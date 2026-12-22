@@ -9,7 +9,7 @@ import { fmtDate, money, str, optStr, dayKey, validParent, phoneDigits, PHONE_PA
 import { setXp, studentMetrics, evaluateBadges } from "@/lib/gamification";
 import { displayStreak } from "@/lib/streak";
 import { LeagueBadge } from "@/components/Brand";
-import { findOrCreateParent, createLogin, resetLogin, loginName, emailLoginDetails, mailNote } from "@/lib/people";
+import { findOrCreateParent, createLogin, clubMember, loginName, sendSetupLink, mailNote } from "@/lib/people";
 import { ActionForm, type ActionResult } from "@/components/ActionForm";
 import { getT } from "@/lib/i18n/server";
 
@@ -136,11 +136,11 @@ async function makeLogin(_prev: ActionResult, fd: FormData): Promise<ActionResul
     if (r) await db.parent.update({ where: { id: parent.id }, data: { userId: r.user.id } });
   }
   if (!r) return { ok: false, message: t("That email or phone number already has a login.") };
-  // No revalidatePath here: refreshing would remove this form together with the one-time password message.
+  // No revalidatePath here: refreshing would remove this form together with the message (and the link).
   const how = [r.user.email, r.user.phone && `tel. ${r.user.phone}`].filter(Boolean).join(t(" or "));
   const club = await db.club.findUniqueOrThrow({ where: { id: clubId }, select: { name: true } });
-  const mailed = await emailLoginDetails({ clubId, clubName: club.name, user: r.user, password: r.password });
-  return { ok: true, message: t("Login created — sign in with {email}. Temporary password: {pw} (shown once; share it with the family).", { email: how, pw: r.password }) + " " + mailNote(t, mailed, r.user.email) };
+  const sent = await sendSetupLink({ clubId, clubName: club.name, user: r.user });
+  return { ok: true, message: t("Login created — sign in with {email}.", { email: how }) + " " + mailNote(t, sent, r.user.email) };
 }
 
 async function resetPw(_p: ActionResult, fd: FormData): Promise<ActionResult> {
@@ -151,11 +151,11 @@ async function resetPw(_p: ActionResult, fd: FormData): Promise<ActionResult> {
   const userId = str(fd.get("userId"));
   const linked = s.userId === userId || (await db.parent.findFirst({ where: { userId, children: { some: { studentId: s.id } } } }));
   if (!linked) return { ok: false, message: t("Login not linked to this student.") };
-  const r = await resetLogin(clubId, userId);
-  if (!r) return { ok: false, message: t("Login not found.") };
+  const u = await clubMember(clubId, userId);
+  if (!u) return { ok: false, message: t("Login not found.") };
   const club = await db.club.findUniqueOrThrow({ where: { id: clubId }, select: { name: true } });
-  const mailed = await emailLoginDetails({ clubId, clubName: club.name, user: r.user, password: r.password, reset: true });
-  return { ok: true, message: t("New temporary password for {email}: {pw} (shown once).", { email: loginName(r.user), pw: r.password }) + " " + mailNote(t, mailed, r.user.email) };
+  const sent = await sendSetupLink({ clubId, clubName: club.name, user: u, reset: true });
+  return { ok: true, message: mailNote(t, sent, u.email) + " " + t("The current password keeps working until a new one is set.") };
 }
 
 async function deleteStudent(fd: FormData) {
@@ -209,6 +209,7 @@ export default async function StudentPage({ params, searchParams }: { params: Pr
       {sp.err === "parent" && <div className="card mb-4 text-sm text-red-800">{t("Parent first name, last name and phone number are required (email is optional, but must be valid if given).")}</div>}
       {sp.err === "email" && <div className="card mb-4 text-sm text-red-800">{t("Another parent in the club already uses this email.")}</div>}
       {sp.saved === "parent" && <div className="card mb-4 text-sm text-forest">{t("Parent details saved.")}</div>}
+      {sp.saved === "approved" && <div className="card mb-4 text-sm text-forest">✓ {t("Registration approved. The parent's account is active and they got an email that the portal is ready.")}</div>}
       {sp.saved === "invited" && <div className="card mb-4 text-sm text-forest">✉ {t("Registration accepted. The parent got an email with a link to set their password for the portal.")}</div>}
       {sp.saved === "noemail" && <div className="card mb-4 text-sm text-forest">{t("Registration accepted. The parent gave no email — create their login below and share the password by phone.")}</div>}
       {sp.saved === "invitefail" && <div className="card mb-4 text-sm text-red-800">{t("Registration accepted, but the invitation email could not be sent. Check Poczta → Send test email, or create the login below.")}</div>}

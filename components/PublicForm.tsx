@@ -7,17 +7,26 @@ type Group = { id: string; name: string; ageRange: string | null; slots: { weekd
 
 const WD = { en: ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], pl: ["", "Pon", "Wt", "Śr", "Czw", "Pt", "Sob", "Nd"] };
 
-export function PublicForm({ slug, kind, groups, back, sent, error, clubName, locale, defaultGroup, schoolLeadId }: {
-  slug: string; kind: "trial" | "registration"; groups: Group[]; back: string; sent?: boolean; error?: boolean; clubName: string; locale: Locale; defaultGroup?: string; schoolLeadId?: string;
+export function PublicForm({ slug, kind, groups, back, sent, confirm, error, clubName, locale, defaultGroup, schoolLeadId }: {
+  slug: string; kind: "trial" | "registration"; groups: Group[]; back: string; sent?: boolean; confirm?: boolean; error?: boolean; clubName: string; locale: Locale; defaultGroup?: string; schoolLeadId?: string;
 }) {
   const t = makeT(locale);
+  if (confirm) {
+    return (
+      <div className="rounded-learner bg-mint p-6 text-center">
+        <CrownC size={48} />
+        <h2 className="h2 mt-2">{t("Thank you! Check your email.")}</h2>
+        <p className="mt-1 text-ink">{t("We sent you a link to confirm your email address and choose your password (valid 48 hours). Check the spam folder too.")}</p>
+        <p className="mt-2 text-sm text-ink-soft">{t("Then {club} approves the registration and you get an email when your parent portal is ready.", { club: clubName })}</p>
+      </div>
+    );
+  }
   if (sent) {
     return (
       <div className="rounded-learner bg-mint p-6 text-center">
         <CrownC size={48} />
         <h2 className="h2 mt-2">{t("Thank you!")}</h2>
         <p className="mt-1 text-ink">{kind === "trial" ? t("{club} received your trial lesson request and will contact you soon.", { club: clubName }) : t("{club} received your registration and will contact you soon.", { club: clubName })}</p>
-        {kind === "registration" && <p className="mt-2 text-sm text-ink-soft">{t("Once the club confirms the registration, you'll get an email with a link to create your parent account.")}</p>}
       </div>
     );
   }

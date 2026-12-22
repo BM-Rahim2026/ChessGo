@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { findResetToken, consumeResetToken, MIN_PASSWORD } from "@/lib/auth";
+import { afterPasswordSet } from "@/lib/registration";
 import { ActionForm, type ActionResult } from "@/components/ActionForm";
 import { Logo } from "@/components/Brand";
 import { getT } from "@/lib/i18n/server";
@@ -10,8 +11,10 @@ async function reset(_p: ActionResult, fd: FormData): Promise<ActionResult> {
   const token = String(fd.get("token") ?? ""), next = String(fd.get("next") ?? ""), again = String(fd.get("again") ?? "");
   if (next.length < MIN_PASSWORD) return { ok: false, message: t("The password needs at least {n} characters.", { n: MIN_PASSWORD }) };
   if (next !== again) return { ok: false, message: t("The two passwords don't match.") };
-  if (!(await consumeResetToken(token, next))) return { ok: false, message: t("This link has expired or was already used. Please request a new one.") };
-  redirect("/login?reset=1");
+  const userId = await consumeResetToken(token, next);
+  if (!userId) return { ok: false, message: t("This link has expired or was already used. Please request a new one.") };
+  const { pending } = await afterPasswordSet(userId);
+  redirect(pending ? "/login?confirmed=1" : "/login?reset=1");
 }
 
 export default async function Reset({ params }: { params: Promise<{ token: string }> }) {

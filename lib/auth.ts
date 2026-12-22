@@ -80,10 +80,10 @@ export async function findResetToken(token: string) {
 
 export async function consumeResetToken(token: string, password: string) {
   const t = await findResetToken(token);
-  if (!t) return false;
+  if (!t) return null;
   await db.passwordResetToken.update({ where: { id: t.id }, data: { usedAt: new Date() } });
   await setPassword(t.userId, password);
-  return true;
+  return t.userId;
 }
 
 export async function logout() {
@@ -120,6 +120,8 @@ export async function requireRole(...roles: Role[]): Promise<SessionUser> {
   const u = await currentUser();
   if (!u) redirect("/login");
   if (u.mustChangePassword) redirect("/account?first=1");
+  // A parent who signed up online waits until the club approves the registration.
+  if (!u.approved) redirect("/pending");
   if (!roles.includes(u.role as Role)) redirect(homeFor(u.role as Role));
   return u;
 }

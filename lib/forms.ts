@@ -2,7 +2,7 @@
 import { validEmail, validPhone } from "./format";
 import { redirect } from "next/navigation";
 import { db } from "./db";
-import { sendEmail, appUrl } from "./email";
+import { startParentAccount, notifyClub } from "./registration";
 import { mailMember } from "./mail";
 
 function s(fd: FormData, k: string, max = 200) {
@@ -36,7 +36,7 @@ export async function submitPublicForm(fd: FormData) {
   // Sign-up through a school's link from the CRM (counted on the school's card).
   const schoolId = s(fd, "schoolLeadId", 40);
   const school = schoolId ? await db.schoolLead.findFirst({ where: { id: schoolId, clubId: club.id }, select: { id: true } }) : null;
-  await db.formSubmission.create({
+  const sub = await db.formSubmission.create({
     data: {
       clubId: club.id, kind,
       childFirst: s(fd, "childFirst", 80), childLast: s(fd, "childLast", 80),
@@ -45,23 +45,22 @@ export async function submitPublicForm(fd: FormData) {
       groupId: group?.id ?? null, preferredDate: s(fd, "preferredDate", 40) || null, message: s(fd, "message", 2000) || null, consent: true, schoolLeadId: school?.id ?? null,
     },
   });
-  if (club.email) {
-    // Club notifications are sent in Polish (the product's default language).
-    await sendEmail(club.email, `${kind === "trial" ? "Nowe zgłoszenie na zajęcia próbne" : "Nowy zapis"}: ${s(fd, "childFirst")} ${s(fd, "childLast")}`,
-      `${s(fd, "parentFirst")} ${s(fd, "parentLast")} (${[phone, email].filter(Boolean).join(", ")})\n` +
-      `${group ? "Grupa: " + group.name + "\n" : ""}${s(fd, "message") ? "\n" + s(fd, "message", 2000) + "\n" : ""}\nOtwórz zgłoszenia: ${appUrl()}/admin/inbox\n`, email || null);
-  }
+  const en = s(fd, "lang") === "en";
+  // Registration with an email: the parent first confirms the address and sets a password,
+  // then the club is notified to approve. Otherwise the club is notified right away.
+  const started = kind === "registration" && email ? await startParentAccount(sub, en ? "en" : "pl").catch(() => false) : false;
+  if (started) redirect(q("confirm"));
+  await notifyClub(sub);
   if (email) {
     // Confirmation for the family (Polish, with a short English line).
-    const en = s(fd, "lang") === "en";
     const what = kind === "trial" ? (en ? "trial lesson request" : "zgłoszenie na zajęcia próbne") : en ? "registration" : "zgłoszenie zapisu";
     const child = `${s(fd, "childFirst")} ${s(fd, "childLast")}`;
     await mailMember({
       clubId: club.id, clubName: club.name, to: email,
       subject: en ? `${club.name}: we received your ${what}` : `${club.name}: otrzymaliśmy Twoje ${what}`,
       text: en
-        ? `Hello ${s(fd, "parentFirst")},\n\nThank you! We received your ${what} for ${child}${group ? ` (group: ${group.name})` : ""}.\nWe will contact you soon. Once the club confirms the registration, you'll get an email with a link to create your parent portal account.\nYou can reply to this email with any questions.\n\n${club.name}\n`
-        : `Dzień dobry ${s(fd, "parentFirst")},\n\ndziękujemy! Otrzymaliśmy ${what} dla: ${child}${group ? ` (grupa: ${group.name})` : ""}.\nWkrótce się z Państwem skontaktujemy. Po potwierdzeniu zapisu przez klub wyślemy e-mail z linkiem do założenia konta w portalu rodzica.\nW razie pytań wystarczy odpowiedzieć na tę wiadomość.\n\nPozdrawiamy,\n${club.name}\n`,
+        ? `Hello ${s(fd, "parentFirst")},\n\nThank you! We received your ${what} for ${child}${group ? ` (group: ${group.name})` : ""}.\nWe will contact you soon. You can reply to this email with any questions.\n\n${club.name}\n`
+        : `Dzień dobry ${s(fd, "parentFirst")},\n\ndziękujemy! Otrzymaliśmy ${what} dla: ${child}${group ? ` (grupa: ${group.name})` : ""}.\nWkrótce się z Państwem skontaktujemy. W razie pytań wystarczy odpowiedzieć na tę wiadomość.\n\nPozdrawiamy,\n${club.name}\n`,
     }).catch(() => {}); // never block the sign-up on email
   }
   redirect(q("sent"));

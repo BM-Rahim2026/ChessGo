@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { db } from "@/lib/db";
 import { phoneDigits } from "@/lib/format";
-import { inviteParent, INVITE_TTL_MS } from "@/lib/people";
+import { inviteParent, INVITE_TTL_MS, sendSetupLink } from "@/lib/people";
 import { Logo } from "@/components/Brand";
 import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { SubmitButton } from "@/components/SubmitButton";
@@ -30,6 +30,13 @@ async function request(fd: FormData) {
     }
   }
   const since = new Date(Date.now() + INVITE_TTL_MS - 3600_000); // tokens created in the last hour
+  // A parent who registered online but lost the confirmation link: send a new one.
+  if (raw.includes("@")) {
+    const pending = await db.user.findFirst({ where: { email: raw.toLowerCase(), role: "parent", approved: false }, include: { club: true } });
+    if (pending?.club && (await db.passwordResetToken.count({ where: { userId: pending.id, expiresAt: { gt: since } } })) < 3) {
+      await sendSetupLink({ clubId: pending.club.id, clubName: pending.club.name, user: pending }).catch(() => null);
+    }
+  }
   for (const p of parents) {
     if (!p.email) continue;
     if (p.userId) {

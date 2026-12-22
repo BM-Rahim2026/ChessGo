@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { PageHeader, Field } from "@/components/ui";
 import { str, toCents } from "@/lib/format";
 import { trialEnd } from "@/lib/billing";
-import { createLogin } from "@/lib/people";
+import { createLogin, sendSetupLink, mailNote } from "@/lib/people";
 import { ensureDefaultBadges } from "@/lib/gamification";
 import { ActionForm, type ActionResult } from "@/components/ActionForm";
 import { getT } from "@/lib/i18n/server";
@@ -26,7 +26,8 @@ async function create(_p: ActionResult, fd: FormData): Promise<ActionResult> {
   });
   await ensureDefaultBadges(club.id);
   const r = await createLogin({ clubId: club.id, email, name: str(fd.get("adminName")), role: "club_admin" });
-  return { ok: true, message: t("Created {club} with a 30-day trial. Admin login {email}, temporary password: {pw} (shown once).", { club: club.name, email, pw: r!.password }) };
+  const sent = await sendSetupLink({ clubId: club.id, clubName: club.name, user: r!.user });
+  return { ok: true, message: t("Created {club} with a 30-day trial. Admin login {email}.", { club: club.name, email }) + " " + mailNote(t, sent, email) };
 }
 
 export default async function NewClub() {

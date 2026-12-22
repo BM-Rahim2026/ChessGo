@@ -69,6 +69,7 @@ model User {
   bio                String?
   photoUrl           String?
   mustChangePassword Boolean  @default(false)
+  approved           Boolean  @default(true) // false: parent who signed up online and waits for the club to approve
   createdAt          DateTime @default(now())
 
   sessions      AuthSession[]
@@ -395,6 +396,8 @@ model FormSubmission {
   createdAt          DateTime  @default(now())
   convertedStudentId String?
   schoolLeadId       String? // sign-up via a school's registration link (CRM)
+  userId             String? // parent login created at online registration (waits for approval)
+  emailConfirmedAt   DateTime? // the parent confirmed the email and chose a password
 
   @@index([schoolLeadId])
 }

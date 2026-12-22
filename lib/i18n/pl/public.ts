@@ -124,4 +124,12 @@ export const PUBLIC: Record<string, string> = {
   "Registration accepted. The parent got an email with a link to set their password for the portal.": "Zapis przyjęty. Rodzic dostał e-mail z linkiem do ustawienia hasła w portalu.",
   "Registration accepted. The parent gave no email — create their login below and share the password by phone.": "Zapis przyjęty. Rodzic nie podał e-maila — utwórz konto poniżej i przekaż hasło telefonicznie.",
   "Registration accepted, but the invitation email could not be sent. Check Poczta → Send test email, or create the login below.": "Zapis przyjęty, ale nie udało się wysłać zaproszenia e-mailem. Sprawdź Poczta → Wyślij testowy e-mail albo utwórz konto poniżej.",
+  "Almost there": "Prawie gotowe",
+  "Email confirmed and password saved. The club still has to approve your registration — we'll email you when your portal is ready.": "E-mail potwierdzony, hasło zapisane. Klub musi jeszcze zatwierdzić zapis — napiszemy, gdy portal będzie gotowy.",
+  "Questions? Write to {email}.": "Pytania? Napisz na {email}.",
+  "Thank you! Check your email.": "Dziękujemy! Sprawdź swoją skrzynkę e-mail.",
+  "Then {club} approves the registration and you get an email when your parent portal is ready.": "Następnie {club} zatwierdzi zapis, a Ty dostaniesz e-mail, gdy portal rodzica będzie gotowy.",
+  "We sent you a link to confirm your email address and choose your password (valid 48 hours). Check the spam folder too.": "Wysłaliśmy link do potwierdzenia adresu e-mail i ustawienia hasła (ważny 48 godzin). Sprawdź też folder spam.",
+  "Your email is confirmed and your password is set.": "Twój e-mail jest potwierdzony, a hasło ustawione.",
+  "{club} still has to approve your registration. You'll get an email as soon as your parent portal is ready.": "{club} musi jeszcze zatwierdzić zapis. Dostaniesz e-mail, gdy tylko portal rodzica będzie gotowy.",
 };

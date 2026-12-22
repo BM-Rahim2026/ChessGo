@@ -3,7 +3,7 @@ import { requireStaff, findLoginUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { PageHeader, Field } from "@/components/ui";
 import { str, optStr } from "@/lib/format";
-import { createLogin, resetLogin, loginName, emailLoginDetails, mailNote } from "@/lib/people";
+import { createLogin, clubMember, loginName, sendSetupLink, mailNote } from "@/lib/people";
 import { ActionForm, type ActionResult } from "@/components/ActionForm";
 import { getT } from "@/lib/i18n/server";
 import Link from "next/link";
@@ -15,9 +15,9 @@ async function addStaff(_p: ActionResult, fd: FormData): Promise<ActionResult> {
   const role = str(fd.get("role")) === "club_admin" ? "club_admin" : "coach";
   const r = await createLogin({ clubId, email: str(fd.get("email")), name: str(fd.get("name")), role });
   if (!r) return { ok: false, message: t("That email already has a login. Use “Change an existing account's role” below.") };
-  const mailed = await emailLoginDetails({ clubId, clubName: club.name, user: r.user, password: r.password });
+  const sent = await sendSetupLink({ clubId, clubName: club.name, user: r.user });
   revalidatePath("/admin/staff");
-  return { ok: true, message: t("{email} added. Temporary password: {pw} (shown once).", { email: loginName(r.user), pw: r.password }) + " " + mailNote(t, mailed, r.user.email) };
+  return { ok: true, message: t("{email} added.", { email: loginName(r.user) }) + " " + mailNote(t, sent, r.user.email) };
 }
 /** Make an existing account of this club (e.g. a parent login) a coach or club admin. */
 async function changeRole(_p: ActionResult, fd: FormData): Promise<ActionResult> {
@@ -40,10 +40,10 @@ async function resetPw(_p: ActionResult, fd: FormData): Promise<ActionResult> {
   const { clubId, club, user } = await requireStaff(true);
   const id = str(fd.get("id"));
   if (id === user.id) return { ok: false, message: t("Use Account & password to change your own password.") };
-  const r = await resetLogin(clubId, id);
-  if (!r) return { ok: false, message: t("User not found.") };
-  const mailed = await emailLoginDetails({ clubId, clubName: club.name, user: r.user, password: r.password, reset: true });
-  return { ok: true, message: t("New temporary password for {email}: {pw} (shown once).", { email: loginName(r.user), pw: r.password }) + " " + mailNote(t, mailed, r.user.email) };
+  const u = await clubMember(clubId, id);
+  if (!u) return { ok: false, message: t("User not found.") };
+  const sent = await sendSetupLink({ clubId, clubName: club.name, user: u, reset: true });
+  return { ok: true, message: mailNote(t, sent, u.email) + " " + t("The current password keeps working until a new one is set.") };
 }
 
 async function saveProfile(fd: FormData) {

@@ -45,7 +45,7 @@ export function terms(locale: Locale, c: LegalCtx): { title: string; intro: stri
         "Korzystanie z Serwisu wiąże się z typowymi zagrożeniami sieci internet (np. złośliwe oprogramowanie, próby wyłudzenia danych). Fundacja nigdy nie prosi o podanie hasła e-mailem ani telefonicznie.",
       ]},
       { h: "Konto", body: [
-        "Konto Rodzica, Ucznia lub Trenera zakłada Fundacja po zapisaniu Ucznia na zajęcia lub nawiązaniu współpracy. Pierwsze logowanie odbywa się hasłem tymczasowym, które należy niezwłocznie zmienić na własne.",
+        "Rodzic zakłada Konto przy zapisie online: potwierdza adres e-mail i ustala własne hasło, a Fundacja aktywuje Konto po zatwierdzeniu zapisu. Konta Ucznia i Trenera zakłada Fundacja; hasło ustala się samodzielnie przez link wysłany e-mailem.",
         "Użytkownik zobowiązany jest do zachowania hasła w poufności. Konto Ucznia, który nie ukończył 16 lat, jest tworzone na wniosek i pod nadzorem Rodzica.",
         "Fundacja może zablokować Konto w przypadku rażącego naruszenia Regulaminu, po uprzednim wezwaniu do zaprzestania naruszeń (chyba że naruszenie zagraża bezpieczeństwu Serwisu lub innych osób).",
       ]},
@@ -124,7 +124,7 @@ function termsEn(c: LegalCtx): { title: string; intro: string; sections: Section
         "You need an internet-connected device, a current browser with JavaScript and cookies enabled and, for an Account, an email address. Unlawful content and actions that disrupt the Service are prohibited. The Foundation never asks for your password by email or phone.",
       ]},
       { h: "Account", body: [
-        "Accounts are created by the Foundation after enrolment. The first sign-in uses a temporary password that must be changed. Keep your password confidential. Accounts of students under 16 are created at the request and under the supervision of a Parent. The Foundation may block an Account for serious breaches after a warning.",
+        "A Parent creates an Account when registering online by confirming their email and choosing a password; the Foundation activates it after approving the registration. Student and Coach Accounts are created by the Foundation; the password is set through a link sent by email. Keep your password confidential. Accounts of students under 16 are created at the request and under the supervision of a Parent. The Foundation may block an Account for serious breaches after a warning.",
       ]},
       { h: "Trial classes and enrolment", body: [
         "Submitting a trial or registration form does not conclude a contract; the Foundation contacts the Parent to confirm the date and group. Trial classes are free where the club says so. The contract for Classes is concluded when the Foundation confirms the Student’s place in a group.",

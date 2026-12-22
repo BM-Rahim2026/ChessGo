@@ -7,6 +7,7 @@ import { PageHeader, Pill, Empty, Tabs } from "@/components/ui";
 import { fmtDate, str, optStr } from "@/lib/format";
 import { convertSubmission } from "@/lib/conversion";
 import { inviteParent } from "@/lib/people";
+import { approveParentAccount } from "@/lib/registration";
 import { appUrl } from "@/lib/appUrl";
 import { getT } from "@/lib/i18n/server";
 
@@ -14,11 +15,17 @@ async function convert(fd: FormData) {
   "use server";
   const t = await getT();
   const { clubId } = await requireStaff(true);
-  const studentId = await convertSubmission(clubId, str(fd.get("id")), optStr(fd.get("groupId")));
-  // Invite the parent to the portal right away (login + email with a link to set the password).
+  const id = str(fd.get("id"));
+  const sub = await db.formSubmission.findFirst({ where: { id, clubId }, select: { userId: true } });
+  const studentId = await convertSubmission(clubId, id, optStr(fd.get("groupId")));
   const link = await db.studentParent.findFirst({ where: { studentId }, include: { parent: true }, orderBy: { parentId: "asc" } });
   let note = "";
-  if (link && !link.parent.userId) {
+  if (sub?.userId && link) {
+    // The parent started an account at registration: approving it opens the portal.
+    const r = await approveParentAccount(sub.userId, link.parent.id);
+    note = r?.ok ? "approved" : "invitefail";
+  } else if (link && !link.parent.userId) {
+    // Invite the parent to the portal right away (login + email with a link to set the password).
     const r = await inviteParent(link.parent.id);
     note = r === null ? "noemail" : r.ok ? "invited" : "invitefail";
   }
@@ -66,6 +73,9 @@ export default async function Inbox({ searchParams }: { searchParams: Promise<{ 
                   <span className="font-semibold">{s.childFirst} {s.childLast}</span>
                   <Pill v={s.kind === "trial" ? "trial" : "new"}>{s.kind === "trial" ? t("Trial lesson") : t("Registration")}</Pill>
                   <Pill v={s.status} />
+                  {s.userId && s.status !== "converted" && (s.emailConfirmedAt
+                    ? <span className="pill pill-green">✓ {t("Account confirmed — waiting for your approval")}</span>
+                    : <span className="pill pill-amber">{t("Parent hasn't confirmed the email yet")}</span>)}
                 </div>
                 <div className="muted mt-1">
                   {s.childBirth ? `${t("Born")} ${fmtDate(s.childBirth)} · ` : ""}{t("Parent")} {s.parentFirst} {s.parentLast} {s.parentPhone && <> · <a className="underline" href={`tel:${s.parentPhone.replace(/\s/g, "")}`}>{s.parentPhone}</a></>}{s.parentEmail && <> · <a className="underline" href={`mailto:${s.parentEmail}`}>{s.parentEmail}</a></>}
@@ -85,7 +95,7 @@ export default async function Inbox({ searchParams }: { searchParams: Promise<{ 
                       <option value="">{t("No group yet")}</option>
                       {groups.map((g) => <option key={g.id} value={g.id}>{g.name} ({g._count.students}/{g.capacity})</option>)}
                     </select>
-                    <button className="btn whitespace-nowrap">{t("Convert to student")}</button>
+                    <button className="btn whitespace-nowrap">{s.userId ? t("Approve") : t("Convert to student")}</button>
                   </form>
                   <div className="flex gap-1">
                     {s.status !== "contacted" && <form action={setStatus}><input type="hidden" name="id" value={s.id} /><input type="hidden" name="status" value="contacted" /><button className="btn-secondary btn-sm">{t("Mark contacted")}</button></form>}
