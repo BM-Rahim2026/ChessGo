@@ -6,6 +6,7 @@ import { str, optStr } from "@/lib/format";
 import { createLogin, resetLogin, loginName, emailLoginDetails, mailNote } from "@/lib/people";
 import { ActionForm, type ActionResult } from "@/components/ActionForm";
 import { getT } from "@/lib/i18n/server";
+import Link from "next/link";
 
 async function addStaff(_p: ActionResult, fd: FormData): Promise<ActionResult> {
   "use server";
@@ -57,19 +58,44 @@ async function saveProfile(fd: FormData) {
   revalidatePath("/admin/staff");
 }
 
-export default async function Staff() {
+export default async function Staff({ searchParams }: { searchParams: Promise<{ role?: string; q?: string }> }) {
   const t = await getT();
   const { clubId } = await requireStaff(true);
-  const staff = await db.user.findMany({ where: { clubId, role: { in: ["coach", "club_admin"] } }, include: { coachedGroups: true }, orderBy: { name: "asc" } });
+  const sp = await searchParams;
+  const roleFilter = sp.role === "club_admin" || sp.role === "coach" ? sp.role : "";
+  const q = (sp.q ?? "").trim().toLowerCase();
+  const all = await db.user.findMany({ where: { clubId, role: { in: ["coach", "club_admin"] } }, include: { coachedGroups: true }, orderBy: [{ role: "asc" }, { name: "asc" }] });
+  const count = { "": all.length, club_admin: all.filter((u) => u.role === "club_admin").length, coach: all.filter((u) => u.role === "coach").length };
+  const staff = all.filter((u) => (!roleFilter || u.role === roleFilter)
+    && (!q || [u.name, u.email, u.phone].some((v) => v?.toLowerCase().includes(q))));
+  const href = (role: string) => {
+    const p = new URLSearchParams();
+    if (role) p.set("role", role);
+    if (q) p.set("q", sp.q!.trim());
+    const s = p.toString();
+    return `/admin/staff${s ? `?${s}` : ""}`;
+  };
+  const tabs: [string, string][] = [["", t("All")], ["club_admin", t("Club admins")], ["coach", t("Coaches")]];
   return (
     <div>
       <PageHeader title={t("Coaches & staff")} sub={t("Coaches with a bio appear on the public club page.")} />
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        {tabs.map(([r, l]) => (
+          <Link key={r} href={href(r)} className={`pill ${roleFilter === r ? `${r === "club_admin" ? "pill-blue" : "pill-green"} font-bold ring-2 ring-current` : "opacity-70"}`}>{l} ({count[r as keyof typeof count]})</Link>
+        ))}
+        <form className="ml-auto flex gap-2" action="/admin/staff">
+          {roleFilter && <input type="hidden" name="role" value={roleFilter} />}
+          <input className="input sm:w-72" name="q" defaultValue={sp.q ?? ""} placeholder={t("Search name, email or phone")} />
+          <button className="btn-secondary btn-sm">{t("Search")}</button>
+        </form>
+      </div>
+      {!staff.length && <p className="muted mb-4">{t("No one matches this filter.")}</p>}
       <div className="grid gap-4 lg:grid-cols-2">
         {staff.map((u) => (
           <div key={u.id} className="card">
           <form action={saveProfile} className="space-y-2">
             <input type="hidden" name="id" value={u.id} />
-            <div className="flex items-center justify-between"><span className="muted">{u.email}</span><span className="pill">{u.role === "club_admin" ? t("Club admin") : t("Coach")}</span></div>
+            <div className="flex items-center justify-between"><span className="muted">{u.email}</span><span className={`pill ${u.role === "club_admin" ? "pill-blue" : "pill-green"}`}>{u.role === "club_admin" ? t("Club admin") : t("Coach")}</span></div>
             <Field label={t("Name")}><input className="input" name="name" defaultValue={u.name} /></Field>
             <Field label={t("Bio (public)")}><textarea className="input" name="bio" rows={2} defaultValue={u.bio ?? ""} /></Field>
             <Field label={t("Photo URL")}><input className="input" name="photoUrl" defaultValue={u.photoUrl ?? ""} /></Field>

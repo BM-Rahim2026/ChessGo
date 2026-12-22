@@ -670,4 +670,8 @@ export const ADMIN: Record<string, string> = {
   "For someone who already has a login (e.g. a parent account). One login has one role: as admin or coach they no longer see the parent portal.": "Dla osoby, która ma już konto (np. konto rodzica). Jedno konto ma jedną rolę: jako administrator lub trener nie widzi już portalu rodzica.",
   "New role": "Nowa rola",
   "Change role": "Zmień rolę",
+  "Club admins": "Administratorzy",
+  "Search name, email or phone": "Imię, e-mail lub telefon",
+  "Search": "Szukaj",
+  "No one matches this filter.": "Nikt nie pasuje do tego filtra.",
 };
